@@ -8,6 +8,10 @@
 package app.infinity.mpvz.di
 
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamDexRuntime
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.domain.hdr.MpvShaderRuntime
 import app.infinity.mpvz.domain.torrent.TorrentStreamingEngine
@@ -40,11 +44,16 @@ import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 val domainModule =
   module {
     single { AndroidCookieJar() }
+    single { CatalogProviderRegistry() }
+    single { CloudStreamRepositoryClient(get<OkHttpClient>()) }
+    single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
+    single { CloudStreamDexRuntime(androidContext()) }
     single<OkHttpClient> {
       SharedHttpClient.derive {
         connectTimeout(30, TimeUnit.SECONDS)
