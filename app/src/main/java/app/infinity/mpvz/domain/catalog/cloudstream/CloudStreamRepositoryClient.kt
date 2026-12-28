@@ -212,7 +212,7 @@ internal fun validateCloudStreamPackage(file: File) {
   ZipFile(file).use { archive ->
     val dex = archive.getEntry("classes.dex")
     require(dex != null && !dex.isDirectory) { "CloudStream plugin package is missing classes.dex" }
-    val manifest = archive.getEntry("AndroidManifest.xml")
-    require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing AndroidManifest.xml" }
+    val manifest = archive.getEntry("manifest.json")
+    require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing manifest.json" }
   }
 }
