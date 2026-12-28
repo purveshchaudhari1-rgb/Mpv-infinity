@@ -12,6 +12,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -214,5 +216,14 @@ internal fun validateCloudStreamPackage(file: File) {
     require(dex != null && !dex.isDirectory) { "CloudStream plugin package is missing classes.dex" }
     val manifest = archive.getEntry("manifest.json")
     require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing manifest.json" }
+    val metadata = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { reader ->
+      Json.parseToJsonElement(reader.readText()).jsonObject
+    }
+    require(metadata["name"]?.jsonPrimitive?.content?.isNotBlank() == true) {
+      "CloudStream plugin manifest is missing its name"
+    }
+    require(metadata["pluginClassName"]?.jsonPrimitive?.content?.isNotBlank() == true) {
+      "CloudStream plugin manifest is missing pluginClassName"
+    }
   }
 }
