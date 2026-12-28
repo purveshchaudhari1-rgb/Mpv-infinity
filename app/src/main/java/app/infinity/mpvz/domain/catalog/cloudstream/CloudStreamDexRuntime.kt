@@ -10,6 +10,7 @@ package app.infinity.mpvz.domain.catalog.cloudstream
 import android.content.Context
 import android.content.res.AssetManager
 import android.content.res.Resources
+import android.os.Build
 import java.lang.reflect.InvocationTargetException
 import dalvik.system.DexClassLoader
 import java.io.File
@@ -18,8 +19,9 @@ import java.io.File
  * Isolated entry-point resolver for installed CloudStream DEX packages.
  *
  * This runtime can instantiate and invoke the standard BasePlugin lifecycle only when the host
- * already supplies the required CloudStream API ABI. It does not bundle CloudStream classes or
- * provide resource injection, UI integration, or the complete CloudStream provider environment.
+ * already supplies the required CloudStream API ABI. It can attach package resources for plugins
+ * that request them, but it does not bundle CloudStream classes or provide the complete provider
+ * environment and UI integration.
  */
 class CloudStreamDexRuntime(
   context: Context,
@@ -221,7 +223,7 @@ class CloudStreamDexRuntime(
       )
     } catch (error: ReflectiveOperationException) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
-      runCatching { pluginAssets?.close() }
+      runCatching { closeAssetManager(pluginAssets) }
       throw IllegalStateException("CloudStream plugin initialization failed.", unwrap(error))
     } catch (error: LinkageError) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
@@ -239,11 +241,17 @@ class CloudStreamDexRuntime(
     val instance = loadedPlugins.remove(internalName) ?: return false
     return try {
       instance.javaClass.getMethod("beforeUnload").invoke(instance)
-      pluginAssetManagers.remove(internalName)?.close()
+      closeAssetManager(pluginAssetManagers.remove(internalName))
       true
     } catch (error: ReflectiveOperationException) {
-      pluginAssetManagers.remove(internalName)?.let { runCatching { it.close() } }
+      closeAssetManager(pluginAssetManagers.remove(internalName))
       throw IllegalStateException("CloudStream plugin unload callback failed.", unwrap(error))
+    }
+  }
+
+  private fun closeAssetManager(assets: AssetManager?) {
+    if (assets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      runCatching { assets.close() }
     }
   }
 
