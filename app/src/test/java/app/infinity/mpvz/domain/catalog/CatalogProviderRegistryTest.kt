@@ -7,10 +7,10 @@
 
 package app.infinity.mpvz.domain.catalog
 
-import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
 
 class CatalogProviderRegistryTest {
   private fun provider(
@@ -31,7 +31,7 @@ class CatalogProviderRegistryTest {
   }
 
   @Test
-  fun searchAggregatesProvidersAndNormalizesProviderIdentity() = runTest {
+  fun searchAggregatesProvidersAndNormalizesProviderIdentity() = runBlocking {
     val registry = CatalogProviderRegistry()
     registry.register(
       provider(
@@ -53,16 +53,16 @@ class CatalogProviderRegistryTest {
   }
 
   @Test
-  fun blankSearchDoesNotCallProviders() = runTest {
+  fun blankSearchDoesNotCallProviders() = runBlocking {
     val registry = CatalogProviderRegistry()
     registry.register(provider("alpha"))
-    assertEquals(emptyList(), registry.search("   "))
+    assertEquals(emptyList<CatalogMedia>(), registry.search("   "))
   }
 
   @Test
   fun providerRequiresHttpsManifestUrl() {
     val registry = CatalogProviderRegistry()
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       registry.register(
         object : CatalogProvider {
           override val manifest =
