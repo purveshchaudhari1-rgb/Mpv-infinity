@@ -16,7 +16,7 @@ class CatalogProviderRegistryReliabilityTest {
   private fun provider(
     id: String,
     supportedTypes: Set<CatalogMediaType> = CatalogMediaType.entries.toSet(),
-    search: suspend (String, CatalogMediaType?) -> List<CatalogMedia> = { _, _ -> emptyList() },
+    searchBlock: suspend (String, CatalogMediaType?) -> List<CatalogMedia> = { _, _ -> emptyList() },
   ) = object : CatalogProvider {
     override val manifest =
       CatalogProviderManifest(
@@ -27,7 +27,7 @@ class CatalogProviderRegistryReliabilityTest {
         supportedTypes = supportedTypes,
       )
 
-    override suspend fun search(query: String, type: CatalogMediaType?) = search.invoke(query, type)
+    override suspend fun search(query: String, type: CatalogMediaType?) = searchBlock.invoke(query, type)
     override suspend fun details(media: CatalogMedia) = CatalogMediaDetails(media)
     override suspend fun streams(media: CatalogMedia, episode: CatalogEpisode?) = emptyList<CatalogStream>()
   }
