@@ -9,6 +9,7 @@ package app.infinity.mpvz.di
 
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
+import app.infinity.mpvz.domain.catalog.CatalogGlobalSearch
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamDexRuntime
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
@@ -52,6 +53,7 @@ val domainModule =
   module {
     single { AndroidCookieJar() }
     single { CatalogProviderRegistry() }
+    single { CatalogGlobalSearch(get()) }
     single { CloudStreamRepositoryClient(get<OkHttpClient>()) }
     single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
     single { CloudStreamDexRuntime(androidContext()) }
