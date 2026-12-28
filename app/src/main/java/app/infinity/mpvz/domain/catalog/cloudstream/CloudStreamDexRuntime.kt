@@ -118,7 +118,6 @@ class CloudStreamDexRuntime(
       if (!baseClassFound) add(CLOUDSTREAM_BASE_PLUGIN_CLASS)
       if (!mainApiFound) add(CLOUDSTREAM_MAIN_API_CLASS)
       if (!extractorApiFound) add(CLOUDSTREAM_EXTRACTOR_API_CLASS)
-      if (!pluginClassFound) add(CLOUDSTREAM_PLUGIN_CLASS)
     }
     val details = when {
       !extendsBaseClass ->
@@ -128,7 +127,8 @@ class CloudStreamDexRuntime(
       !hasPublicNoArgConstructor ->
         "Entry point must expose a public no-argument constructor."
       else ->
-        "Entry point passed the API class and constructor preflight; plugin initialization is not run."
+        if (!pluginClassFound) "Core API classes are present; optional CloudStream Plugin helper class is absent. Plugin initialization is not run."
+        else "Entry point passed the API class and constructor preflight; plugin initialization is not run."
     }
     return CompatibilityReport(
       internalName = internalName,
