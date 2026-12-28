@@ -74,7 +74,7 @@ class CloudStreamRepositoryClientTest {
         zip.write("""{"name":"Sample","pluginClassName":"sample.Plugin"}""".toByteArray())
         zip.closeEntry()
       }
-      validateCloudStreamPackage(packageFile)
+      assertEquals("Sample", validateCloudStreamPackage(packageFile).name)
     } finally {
       packageFile.delete()
     }
@@ -107,6 +107,26 @@ class CloudStreamRepositoryClientTest {
         zip.closeEntry()
         zip.putNextEntry(ZipEntry("manifest.json"))
         zip.write("""{"name":"Sample"}""".toByteArray())
+        zip.closeEntry()
+      }
+      assertThrows(IllegalArgumentException::class.java) {
+        validateCloudStreamPackage(packageFile)
+      }
+    } finally {
+      packageFile.delete()
+    }
+  }
+
+  @Test
+  fun malformedPluginClassNameIsRejected() {
+    val packageFile = File.createTempFile("cloudstream-invalid-", ".cs3")
+    try {
+      ZipOutputStream(packageFile.outputStream()).use { zip ->
+        zip.putNextEntry(ZipEntry("classes.dex"))
+        zip.write(byteArrayOf(0x64, 0x65, 0x78))
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry("manifest.json"))
+        zip.write("""{"name":"Sample","pluginClassName":"not a class"}""".toByteArray())
         zip.closeEntry()
       }
       assertThrows(IllegalArgumentException::class.java) {
