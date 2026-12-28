@@ -12,8 +12,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -209,21 +207,28 @@ data class CloudStreamPluginInfo(
  * Reject HTML error pages, arbitrary downloads and incomplete archives before installing them.
  * This validates the container only; it does not load or execute plugin code.
  */
-internal fun validateCloudStreamPackage(file: File) {
+@Serializable
+data class CloudStreamExtensionManifest(
+  val name: String,
+  val pluginClassName: String,
+  val requiresResources: Boolean = false,
+)
+
+internal fun validateCloudStreamPackage(file: File): CloudStreamExtensionManifest {
   require(file.isFile && file.length() > 0L) { "CloudStream plugin package is empty" }
-  ZipFile(file).use { archive ->
+  return ZipFile(file).use { archive ->
     val dex = archive.getEntry("classes.dex")
     require(dex != null && !dex.isDirectory) { "CloudStream plugin package is missing classes.dex" }
     val manifest = archive.getEntry("manifest.json")
     require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing manifest.json" }
     val metadata = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { reader ->
-      Json.parseToJsonElement(reader.readText()).jsonObject
+      json.decodeFromString<CloudStreamExtensionManifest>(reader.readText())
     }
-    require(metadata["name"]?.jsonPrimitive?.content?.isNotBlank() == true) {
-      "CloudStream plugin manifest is missing its name"
+    require(metadata.name.isNotBlank()) { "CloudStream plugin manifest is missing its name" }
+    require(metadata.pluginClassName.isNotBlank()) { "CloudStream plugin manifest is missing pluginClassName" }
+    require(metadata.pluginClassName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\\\.[A-Za-z_$][A-Za-z0-9_$]*)*"))) {
+      "CloudStream plugin manifest has an invalid pluginClassName"
     }
-    require(metadata["pluginClassName"]?.jsonPrimitive?.content?.isNotBlank() == true) {
-      "CloudStream plugin manifest is missing pluginClassName"
-    }
+    metadata
   }
 }
