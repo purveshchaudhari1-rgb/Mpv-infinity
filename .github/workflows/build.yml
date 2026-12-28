@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - fix/native-local-direct-source-4ef92fe
+      - feature/cloudstream-home-search-mpv
   pull_request:
   workflow_dispatch:
     inputs:
