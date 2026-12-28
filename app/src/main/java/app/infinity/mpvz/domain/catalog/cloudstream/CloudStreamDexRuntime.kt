@@ -24,7 +24,7 @@ import java.io.File
  * environment and UI integration.
  */
 class CloudStreamDexRuntime(
-  context: Context,
+  private val context: Context,
   private val pluginDirectory: File = File(context.filesDir, "cloudstream/plugins"),
 ) {
   data class ResolvedPlugin(
