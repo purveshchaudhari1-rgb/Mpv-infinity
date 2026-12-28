@@ -11,6 +11,7 @@ import app.infinity.mpvz.domain.anime4k.Anime4KManager
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamDexRuntime
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.domain.hdr.MpvShaderRuntime
@@ -54,6 +55,7 @@ val domainModule =
     single { CloudStreamRepositoryClient(get<OkHttpClient>()) }
     single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
     single { CloudStreamDexRuntime(androidContext()) }
+    single { CloudStreamPluginManager(get(), get()) }
     single<OkHttpClient> {
       SharedHttpClient.derive {
         connectTimeout(30, TimeUnit.SECONDS)
