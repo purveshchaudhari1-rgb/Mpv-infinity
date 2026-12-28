@@ -33,6 +33,9 @@ class CloudStreamDexRuntime(
     val internalName: String,
     val entryPointClassName: String,
     val cloudStreamBaseClassFound: Boolean,
+    val mainApiClassFound: Boolean,
+    val extractorApiClassFound: Boolean,
+    val cloudStreamPluginClassFound: Boolean,
     val publicNoArgConstructorFound: Boolean,
     val compatible: Boolean,
     val details: String,
@@ -93,11 +96,15 @@ class CloudStreamDexRuntime(
   fun inspectCompatibility(internalName: String): CompatibilityReport {
     val resolved = resolve(internalName)
     val entryPoint = resolved.entryPoint
+    val baseClassFound = hasApiClass(CLOUDSTREAM_BASE_PLUGIN_CLASS)
+    val mainApiFound = hasApiClass(CLOUDSTREAM_MAIN_API_CLASS)
+    val extractorApiFound = hasApiClass(CLOUDSTREAM_EXTRACTOR_API_CLASS)
+    val pluginClassFound = hasApiClass(CLOUDSTREAM_PLUGIN_CLASS)
     var current: Class<*>? = entryPoint
-    var baseClassFound = false
+    var extendsBaseClass = false
     while (current != null) {
       if (current.name == CLOUDSTREAM_BASE_PLUGIN_CLASS) {
-        baseClassFound = true
+        extendsBaseClass = true
         break
       }
       current = current.superclass
@@ -105,19 +112,31 @@ class CloudStreamDexRuntime(
     val hasPublicNoArgConstructor = runCatching {
       entryPoint.getConstructor()
     }.isSuccess
-    val compatible = baseClassFound && hasPublicNoArgConstructor
+    val compatible = baseClassFound && extendsBaseClass && mainApiFound &&
+      extractorApiFound && hasPublicNoArgConstructor
+    val missingApi = buildList {
+      if (!baseClassFound) add(CLOUDSTREAM_BASE_PLUGIN_CLASS)
+      if (!mainApiFound) add(CLOUDSTREAM_MAIN_API_CLASS)
+      if (!extractorApiFound) add(CLOUDSTREAM_EXTRACTOR_API_CLASS)
+      if (!pluginClassFound) add(CLOUDSTREAM_PLUGIN_CLASS)
+    }
     val details = when {
-      !baseClassFound ->
-        "Entry point does not extend com.lagradost.cloudstream3.plugins.BasePlugin."
+      !extendsBaseClass ->
+        "Entry point does not extend CloudStream BasePlugin."
+      missingApi.isNotEmpty() ->
+        "CloudStream API classes missing from the host: ${missingApi.joinToString()}."
       !hasPublicNoArgConstructor ->
         "Entry point must expose a public no-argument constructor."
       else ->
-        "Entry point passed the basic CloudStream ABI preflight; plugin initialization is not run."
+        "Entry point passed the API class and constructor preflight; plugin initialization is not run."
     }
     return CompatibilityReport(
       internalName = internalName,
       entryPointClassName = entryPoint.name,
-      cloudStreamBaseClassFound = baseClassFound,
+      cloudStreamBaseClassFound = baseClassFound && extendsBaseClass,
+      mainApiClassFound = mainApiFound,
+      extractorApiClassFound = extractorApiFound,
+      cloudStreamPluginClassFound = pluginClassFound,
       publicNoArgConstructorFound = hasPublicNoArgConstructor,
       compatible = compatible,
       details = details,
@@ -134,8 +153,15 @@ class CloudStreamDexRuntime(
     loaders.clear()
   }
 
+  private fun hasApiClass(className: String): Boolean =
+    runCatching { Class.forName(className, false, parentClassLoader) }.isSuccess
+
   private companion object {
     const val CLOUDSTREAM_BASE_PLUGIN_CLASS =
       "com.lagradost.cloudstream3.plugins.BasePlugin"
+    const val CLOUDSTREAM_MAIN_API_CLASS = "com.lagradost.cloudstream3.MainAPI"
+    const val CLOUDSTREAM_EXTRACTOR_API_CLASS =
+      "com.lagradost.cloudstream3.utils.ExtractorApi"
+    const val CLOUDSTREAM_PLUGIN_CLASS = "com.lagradost.cloudstream3.plugins.Plugin"
   }
 }
