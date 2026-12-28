@@ -10,7 +10,6 @@ package app.infinity.mpvz.domain.catalog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.AssertTrue
 import org.junit.Test
 
 class CatalogGlobalSearchTest {
