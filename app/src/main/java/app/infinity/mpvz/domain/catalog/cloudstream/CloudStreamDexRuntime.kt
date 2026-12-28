@@ -8,6 +8,8 @@
 package app.infinity.mpvz.domain.catalog.cloudstream
 
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import java.lang.reflect.InvocationTargetException
 import dalvik.system.DexClassLoader
 import java.io.File
@@ -53,6 +55,7 @@ class CloudStreamDexRuntime(
   private val parentClassLoader = context.classLoader
   private val loaders = mutableMapOf<String, DexClassLoader>()
   private val loadedPlugins = mutableMapOf<String, Any>()
+  private val pluginAssetManagers = mutableMapOf<String, AssetManager>()
 
   @Synchronized
   fun resolve(internalName: String): ResolvedPlugin {
@@ -174,9 +177,31 @@ class CloudStreamDexRuntime(
     } catch (error: ReflectiveOperationException) {
       throw IllegalStateException("CloudStream plugin could not be instantiated.", unwrap(error))
     }
+    var pluginAssets: AssetManager? = null
     try {
       resolved.entryPoint.getMethod("setFilename", String::class.java)
         .invoke(instance, File(pluginDirectory, "$internalName.cs3").absolutePath)
+
+      if (resolved.manifest.requiresResources) {
+        val cloudStreamPluginClass = Class.forName(CLOUDSTREAM_PLUGIN_CLASS, false, parentClassLoader)
+        require(cloudStreamPluginClass.isAssignableFrom(resolved.entryPoint)) {
+          "This extension requests resources but does not extend CloudStream Plugin."
+        }
+        val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
+        val addAssetPath = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+        val cookie = addAssetPath.invoke(assets, File(pluginDirectory, "$internalName.cs3").absolutePath) as? Int
+        require(cookie != null && cookie > 0) {
+          "CloudStream plugin resources could not be attached to the package."
+        }
+        val resources = Resources(
+          assets,
+          context.resources.displayMetrics,
+          context.resources.configuration,
+        )
+        resolved.entryPoint.getMethod("setResources", Resources::class.java).invoke(instance, resources)
+        pluginAssets = assets
+      }
+
       val contextLoad = resolved.entryPoint.methods.firstOrNull { method ->
         method.name == "load" &&
           method.parameterTypes.contentEquals(arrayOf(Context::class.java))
@@ -187,6 +212,7 @@ class CloudStreamDexRuntime(
         resolved.entryPoint.getMethod("load").invoke(instance)
       }
       loadedPlugins[internalName] = instance
+      pluginAssets?.let { pluginAssetManagers[internalName] = it }
       return PluginLoadReport(
         internalName = internalName,
         entryPointClassName = resolved.entryPoint.name,
@@ -195,10 +221,16 @@ class CloudStreamDexRuntime(
       )
     } catch (error: ReflectiveOperationException) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
+      runCatching { pluginAssets?.close() }
       throw IllegalStateException("CloudStream plugin initialization failed.", unwrap(error))
     } catch (error: LinkageError) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
+      runCatching { pluginAssets?.close() }
       throw IllegalStateException("CloudStream plugin linked against an unavailable API.", error)
+    } catch (error: Exception) {
+      runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
+      runCatching { pluginAssets?.close() }
+      throw IllegalStateException("CloudStream plugin initialization failed.", error)
     }
   }
 
@@ -207,8 +239,10 @@ class CloudStreamDexRuntime(
     val instance = loadedPlugins.remove(internalName) ?: return false
     return try {
       instance.javaClass.getMethod("beforeUnload").invoke(instance)
+      pluginAssetManagers.remove(internalName)?.close()
       true
     } catch (error: ReflectiveOperationException) {
+      pluginAssetManagers.remove(internalName)?.let { runCatching { it.close() } }
       throw IllegalStateException("CloudStream plugin unload callback failed.", unwrap(error))
     }
   }
