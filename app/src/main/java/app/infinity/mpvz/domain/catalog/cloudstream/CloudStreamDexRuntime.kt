@@ -29,6 +29,15 @@ class CloudStreamDexRuntime(
     val entryPoint: Class<*>,
   )
 
+  data class CompatibilityReport(
+    val internalName: String,
+    val entryPointClassName: String,
+    val cloudStreamBaseClassFound: Boolean,
+    val publicNoArgConstructorFound: Boolean,
+    val compatible: Boolean,
+    val details: String,
+  )
+
   private val optimizedDirectory = File(context.codeCacheDir, "cloudstream-dex")
   private val parentClassLoader = context.classLoader
   private val loaders = mutableMapOf<String, DexClassLoader>()
@@ -76,6 +85,45 @@ class CloudStreamDexRuntime(
     return ResolvedPlugin(internalName, manifest, entryPoint)
   }
 
+  /**
+   * Performs a non-executing ABI preflight. A successful DEX class lookup alone is not enough:
+   * the entry point must extend CloudStream BasePlugin and expose a public no-argument constructor.
+   */
+  @Synchronized
+  fun inspectCompatibility(internalName: String): CompatibilityReport {
+    val resolved = resolve(internalName)
+    val entryPoint = resolved.entryPoint
+    var current: Class<*>? = entryPoint
+    var baseClassFound = false
+    while (current != null) {
+      if (current.name == CLOUDSTREAM_BASE_PLUGIN_CLASS) {
+        baseClassFound = true
+        break
+      }
+      current = current.superclass
+    }
+    val hasPublicNoArgConstructor = runCatching {
+      entryPoint.getConstructor()
+    }.isSuccess
+    val compatible = baseClassFound && hasPublicNoArgConstructor
+    val details = when {
+      !baseClassFound ->
+        "Entry point does not extend com.lagradost.cloudstream3.plugins.BasePlugin."
+      !hasPublicNoArgConstructor ->
+        "Entry point must expose a public no-argument constructor."
+      else ->
+        "Entry point passed the basic CloudStream ABI preflight; plugin initialization is not run."
+    }
+    return CompatibilityReport(
+      internalName = internalName,
+      entryPointClassName = entryPoint.name,
+      cloudStreamBaseClassFound = baseClassFound,
+      publicNoArgConstructorFound = hasPublicNoArgConstructor,
+      compatible = compatible,
+      details = details,
+    )
+  }
+
   @Synchronized
   fun invalidate(internalName: String) {
     loaders.remove(internalName)
@@ -84,5 +132,10 @@ class CloudStreamDexRuntime(
   @Synchronized
   fun invalidateAll() {
     loaders.clear()
+  }
+
+  private companion object {
+    const val CLOUDSTREAM_BASE_PLUGIN_CLASS =
+      "com.lagradost.cloudstream3.plugins.BasePlugin"
   }
 }
