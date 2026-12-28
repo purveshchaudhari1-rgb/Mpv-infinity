@@ -57,7 +57,7 @@ class CloudStreamInstalledPluginStore(
     } finally {
       temporary.delete()
     }
-    InstalledPlugin(internalName, manifest, destination)
+    return InstalledPlugin(internalName, manifest, destination)
   }
 
   @Synchronized
