@@ -82,6 +82,7 @@ class CloudStreamRepositoryClient(
     try {
       val request = Request.Builder().url(url).get().build()
       http.newCall(request).execute().use { response ->
+        check(response.request.url.isHttps) { "Plugin download redirect must remain on HTTPS" }
         check(response.isSuccessful) { "Plugin download failed: HTTP ${response.code}" }
         val body = requireNotNull(response.body) { "Plugin download returned an empty body" }
         val expectedSize = plugin.fileSize
@@ -134,6 +135,7 @@ class CloudStreamRepositoryClient(
   private inline fun <reified T> getJson(url: String): T {
     val request = Request.Builder().url(url).get().build()
     http.newCall(request).execute().use { response ->
+      check(response.request.url.isHttps) { "Repository redirect must remain on HTTPS" }
       check(response.isSuccessful) { "Repository request failed: HTTP ${response.code}" }
       val body = requireNotNull(response.body) { "Repository returned an empty response" }
       return json.decodeFromString(body.string())
