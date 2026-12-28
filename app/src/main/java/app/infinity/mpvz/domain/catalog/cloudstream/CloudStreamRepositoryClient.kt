@@ -226,7 +226,9 @@ internal fun validateCloudStreamPackage(file: File): CloudStreamExtensionManifes
     }
     require(metadata.name.isNotBlank()) { "CloudStream plugin manifest is missing its name" }
     require(metadata.pluginClassName.isNotBlank()) { "CloudStream plugin manifest is missing pluginClassName" }
-    require(metadata.pluginClassName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\\\.[A-Za-z_$][A-Za-z0-9_$]*)*"))) {
+    require(metadata.pluginClassName.split('.').all { classPart ->
+      classPart.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))
+    }) {
       "CloudStream plugin manifest has an invalid pluginClassName"
     }
     metadata
