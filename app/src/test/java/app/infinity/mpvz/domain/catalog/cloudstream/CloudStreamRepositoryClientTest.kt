@@ -63,14 +63,14 @@ class CloudStreamRepositoryClientTest {
   }
 
   @Test
-  fun validCs3ArchiveMustContainDexAndAndroidManifest() {
+  fun validCs3ArchiveMustContainDexAndPluginManifest() {
     val packageFile = File.createTempFile("cloudstream-valid-", ".cs3")
     try {
       ZipOutputStream(packageFile.outputStream()).use { zip ->
         zip.putNextEntry(ZipEntry("classes.dex"))
         zip.write(byteArrayOf(0x64, 0x65, 0x78))
         zip.closeEntry()
-        zip.putNextEntry(ZipEntry("AndroidManifest.xml"))
+        zip.putNextEntry(ZipEntry("manifest.json"))
         zip.write(byteArrayOf(0x01))
         zip.closeEntry()
       }
