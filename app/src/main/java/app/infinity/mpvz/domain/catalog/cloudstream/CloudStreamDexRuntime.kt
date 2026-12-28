@@ -15,10 +15,9 @@ import java.io.File
 /**
  * Isolated entry-point resolver for installed CloudStream DEX packages.
  *
- * This deliberately does not instantiate the plugin. A .cs3 plugin can only be executed safely
- * after the exact CloudStream API ABI (Plugin/MainAPI/extractor contracts and resource handling)
- * is provided by this app. Until then, resolving the class is a diagnostic/runtime preparation
- * step, not a claim of full CloudStream compatibility.
+ * This runtime can instantiate and invoke the standard BasePlugin lifecycle only when the host
+ * already supplies the required CloudStream API ABI. It does not bundle CloudStream classes or
+ * provide resource injection, UI integration, or the complete CloudStream provider environment.
  */
 class CloudStreamDexRuntime(
   context: Context,
@@ -99,8 +98,7 @@ class CloudStreamDexRuntime(
   }
 
   /**
-   * Performs a non-executing ABI preflight. A successful DEX class lookup alone is not enough:
-   * the entry point must extend CloudStream BasePlugin and expose a public no-argument constructor.
+   * Performs a non-executing ABI preflight before any extension code is instantiated.
    */
   @Synchronized
   fun inspectCompatibility(internalName: String): CompatibilityReport {
