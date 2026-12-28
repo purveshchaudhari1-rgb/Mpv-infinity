@@ -222,7 +222,7 @@ internal fun validateCloudStreamPackage(file: File): CloudStreamExtensionManifes
     val manifest = archive.getEntry("manifest.json")
     require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing manifest.json" }
     val metadata = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { reader ->
-      json.decodeFromString<CloudStreamExtensionManifest>(reader.readText())
+      Json { ignoreUnknownKeys = true }.decodeFromString<CloudStreamExtensionManifest>(reader.readText())
     }
     require(metadata.name.isNotBlank()) { "CloudStream plugin manifest is missing its name" }
     require(metadata.pluginClassName.isNotBlank()) { "CloudStream plugin manifest is missing pluginClassName" }
