@@ -38,7 +38,7 @@ class CloudStreamInstalledPluginStore(
     require(destination.canonicalFile.parentFile == pluginDirectory.canonicalFile) {
       "Plugin destination escapes the private plugin directory"
     }
-    val temporary = File.createTempFile("$internalName-", ".part", pluginDirectory)
+    val temporary = File.createTempFile(internalName.padEnd(3, '_') + "-", ".part", pluginDirectory)
     try {
       sourcePackage.inputStream().buffered().use { input ->
         temporary.outputStream().buffered().use { output -> input.copyTo(output) }
