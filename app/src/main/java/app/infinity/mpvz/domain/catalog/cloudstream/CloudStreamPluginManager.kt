@@ -29,6 +29,9 @@ class CloudStreamPluginManager(
   fun resolveEntryPoint(internalName: String): CloudStreamDexRuntime.ResolvedPlugin =
     runtime.resolve(internalName)
 
+  fun inspectCompatibility(internalName: String): CloudStreamDexRuntime.CompatibilityReport =
+    runtime.inspectCompatibility(internalName)
+
   fun uninstall(internalName: String): Boolean {
     runtime.invalidate(internalName)
     return store.uninstall(internalName)
