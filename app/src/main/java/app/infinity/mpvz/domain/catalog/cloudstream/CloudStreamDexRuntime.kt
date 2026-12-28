@@ -227,7 +227,7 @@ class CloudStreamDexRuntime(
       throw IllegalStateException("CloudStream plugin initialization failed.", unwrap(error))
     } catch (error: LinkageError) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
-      runCatching { pluginAssets?.close() }
+      closeAssetManager(pluginAssets)
       throw IllegalStateException("CloudStream plugin linked against an unavailable API.", error)
     } catch (error: Exception) {
       runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
