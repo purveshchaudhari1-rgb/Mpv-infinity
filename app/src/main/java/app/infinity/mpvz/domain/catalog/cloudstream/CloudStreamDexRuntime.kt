@@ -8,6 +8,7 @@
 package app.infinity.mpvz.domain.catalog.cloudstream
 
 import android.content.Context
+import java.lang.reflect.InvocationTargetException
 import dalvik.system.DexClassLoader
 import java.io.File
 
@@ -41,9 +42,18 @@ class CloudStreamDexRuntime(
     val details: String,
   )
 
+  data class PluginLoadReport(
+    val internalName: String,
+    val entryPointClassName: String,
+    val loaded: Boolean,
+    val alreadyLoaded: Boolean = false,
+    val details: String,
+  )
+
   private val optimizedDirectory = File(context.codeCacheDir, "cloudstream-dex")
   private val parentClassLoader = context.classLoader
   private val loaders = mutableMapOf<String, DexClassLoader>()
+  private val loadedPlugins = mutableMapOf<String, Any>()
 
   @Synchronized
   fun resolve(internalName: String): ResolvedPlugin {
@@ -143,13 +153,80 @@ class CloudStreamDexRuntime(
     )
   }
 
+  /**
+   * Instantiates and initializes an extension only when the host already provides the required
+   * CloudStream ABI. No CloudStream implementation is bundled or copied into this project.
+   */
+  @Synchronized
+  fun loadPlugin(internalName: String): PluginLoadReport {
+    loadedPlugins[internalName]?.let { instance ->
+      return PluginLoadReport(
+        internalName = internalName,
+        entryPointClassName = instance.javaClass.name,
+        loaded = true,
+        alreadyLoaded = true,
+        details = "Plugin is already loaded.",
+      )
+    }
+    val compatibility = inspectCompatibility(internalName)
+    require(compatibility.compatible) { compatibility.details }
+    val resolved = resolve(internalName)
+    val instance = try {
+      resolved.entryPoint.getConstructor().newInstance()
+    } catch (error: ReflectiveOperationException) {
+      throw IllegalStateException("CloudStream plugin could not be instantiated.", unwrap(error))
+    }
+    try {
+      resolved.entryPoint.getMethod("setFilename", String::class.java)
+        .invoke(instance, File(pluginDirectory, "$internalName.cs3").absolutePath)
+      val contextLoad = resolved.entryPoint.methods.firstOrNull { method ->
+        method.name == "load" &&
+          method.parameterTypes.contentEquals(arrayOf(Context::class.java))
+      }
+      if (contextLoad != null) {
+        contextLoad.invoke(instance, context)
+      } else {
+        resolved.entryPoint.getMethod("load").invoke(instance)
+      }
+      loadedPlugins[internalName] = instance
+      return PluginLoadReport(
+        internalName = internalName,
+        entryPointClassName = resolved.entryPoint.name,
+        loaded = true,
+        details = "CloudStream plugin initialization completed.",
+      )
+    } catch (error: ReflectiveOperationException) {
+      runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
+      throw IllegalStateException("CloudStream plugin initialization failed.", unwrap(error))
+    } catch (error: LinkageError) {
+      runCatching { resolved.entryPoint.getMethod("beforeUnload").invoke(instance) }
+      throw IllegalStateException("CloudStream plugin linked against an unavailable API.", error)
+    }
+  }
+
+  @Synchronized
+  fun unloadPlugin(internalName: String): Boolean {
+    val instance = loadedPlugins.remove(internalName) ?: return false
+    return try {
+      instance.javaClass.getMethod("beforeUnload").invoke(instance)
+      true
+    } catch (error: ReflectiveOperationException) {
+      throw IllegalStateException("CloudStream plugin unload callback failed.", unwrap(error))
+    }
+  }
+
+  private fun unwrap(error: ReflectiveOperationException): Throwable =
+    (error as? InvocationTargetException)?.targetException ?: error
+
   @Synchronized
   fun invalidate(internalName: String) {
+    unloadPlugin(internalName)
     loaders.remove(internalName)
   }
 
   @Synchronized
   fun invalidateAll() {
+    loadedPlugins.keys.toList().forEach(::unloadPlugin)
     loaders.clear()
   }
 
