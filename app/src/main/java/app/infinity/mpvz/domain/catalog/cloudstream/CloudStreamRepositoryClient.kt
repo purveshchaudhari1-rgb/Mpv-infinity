@@ -16,6 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import java.util.concurrent.TimeUnit
 
 /**
@@ -105,6 +106,8 @@ class CloudStreamRepositoryClient(
           }
         }
       }
+
+      validateCloudStreamPackage(temporary)
 
       plugin.fileHash?.takeIf { it.isNotBlank() }?.let { expected ->
         val normalized = expected.removePrefix("sha256-").lowercase()
@@ -197,3 +200,19 @@ data class CloudStreamPluginInfo(
   val fileSize: Long? = null,
   val fileHash: String? = null,
 )
+
+
+/**
+ * A CloudStream .cs3 package is an Android archive containing executable DEX bytecode.
+ * Reject HTML error pages, arbitrary downloads and incomplete archives before installing them.
+ * This validates the container only; it does not load or execute plugin code.
+ */
+internal fun validateCloudStreamPackage(file: File) {
+  require(file.isFile && file.length() > 0L) { "CloudStream plugin package is empty" }
+  ZipFile(file).use { archive ->
+    val dex = archive.getEntry("classes.dex")
+    require(dex != null && !dex.isDirectory) { "CloudStream plugin package is missing classes.dex" }
+    val manifest = archive.getEntry("AndroidManifest.xml")
+    require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing AndroidManifest.xml" }
+  }
+}
