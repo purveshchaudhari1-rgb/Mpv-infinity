@@ -13,6 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class CloudStreamRepositoryClientTest {
   private val client = CloudStreamRepositoryClient()
@@ -58,6 +60,54 @@ class CloudStreamRepositoryClientTest {
     assertEquals(3, plugin.version)
     assertEquals(1234L, plugin.fileSize)
     assertEquals(1, plugin.authors.size)
+  }
+
+  @Test
+  fun validCs3ArchiveMustContainDexAndAndroidManifest() {
+    val packageFile = File.createTempFile("cloudstream-valid-", ".cs3")
+    try {
+      ZipOutputStream(packageFile.outputStream()).use { zip ->
+        zip.putNextEntry(ZipEntry("classes.dex"))
+        zip.write(byteArrayOf(0x64, 0x65, 0x78))
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry("AndroidManifest.xml"))
+        zip.write(byteArrayOf(0x01))
+        zip.closeEntry()
+      }
+      validateCloudStreamPackage(packageFile)
+    } finally {
+      packageFile.delete()
+    }
+  }
+
+  @Test
+  fun arbitraryZipWithoutDexIsRejectedAsCs3Package() {
+    val packageFile = File.createTempFile("cloudstream-invalid-", ".cs3")
+    try {
+      ZipOutputStream(packageFile.outputStream()).use { zip ->
+        zip.putNextEntry(ZipEntry("index.html"))
+        zip.write("not a plugin".toByteArray())
+        zip.closeEntry()
+      }
+      assertThrows(IllegalArgumentException::class.java) {
+        validateCloudStreamPackage(packageFile)
+      }
+    } finally {
+      packageFile.delete()
+    }
+  }
+
+  @Test
+  fun nonArchiveDownloadIsRejectedAsCs3Package() {
+    val packageFile = File.createTempFile("cloudstream-invalid-", ".cs3")
+    try {
+      packageFile.writeText("<html>download failed</html>")
+      assertThrows(java.util.zip.ZipException::class.java) {
+        validateCloudStreamPackage(packageFile)
+      }
+    } finally {
+      packageFile.delete()
+    }
   }
 
   @Test
