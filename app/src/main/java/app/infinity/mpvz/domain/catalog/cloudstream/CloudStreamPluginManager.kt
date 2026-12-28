@@ -10,10 +10,8 @@ package app.infinity.mpvz.domain.catalog.cloudstream
 import java.io.File
 
 /**
- * Coordinates package lifecycle and DEX cache invalidation.
- *
- * This is intentionally not a CloudStream API implementation: resolving a DEX entry point does
- * not make an extension executable until the matching CloudStream ABI is supplied.
+ * Coordinates package installation, activation, deactivation and DEX cache invalidation.
+ * Activation remains conditional on the host providing the CloudStream ABI required by a plugin.
  */
 class CloudStreamPluginManager(
   private val store: CloudStreamInstalledPluginStore,
@@ -25,6 +23,36 @@ class CloudStreamPluginManager(
   }
 
   fun installed(): List<CloudStreamInstalledPluginStore.InstalledPlugin> = store.listInstalled()
+
+  data class ActivationResult(
+    val internalName: String,
+    val displayName: String,
+    val activated: Boolean,
+    val details: String,
+  )
+
+  /** Attempts every installed package independently so one broken extension cannot block others. */
+  fun loadInstalled(): List<ActivationResult> = store.listInstalled().map { plugin ->
+    runCatching { runtime.loadPlugin(plugin.internalName) }
+      .fold(
+        onSuccess = { report ->
+          ActivationResult(
+            internalName = plugin.internalName,
+            displayName = plugin.manifest.name,
+            activated = report.loaded,
+            details = report.details,
+          )
+        },
+        onFailure = { error ->
+          ActivationResult(
+            internalName = plugin.internalName,
+            displayName = plugin.manifest.name,
+            activated = false,
+            details = error.message ?: error.javaClass.simpleName,
+          )
+        },
+      )
+  }
 
   fun resolveEntryPoint(internalName: String): CloudStreamDexRuntime.ResolvedPlugin =
     runtime.resolve(internalName)
