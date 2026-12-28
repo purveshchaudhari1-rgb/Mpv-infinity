@@ -57,7 +57,7 @@ class CatalogGlobalSearchTest {
     val result = CatalogGlobalSearch(CatalogProviderRegistry()).search("   ")
 
     assertEquals("", result.query)
-    assertTrue(result.isEmpty)
-    assertTrue(result.all.isEmpty())
+    assertEquals(true, result.isEmpty)
+    assertEquals(true, result.all.isEmpty())
   }
 }
