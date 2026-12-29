@@ -39,8 +39,18 @@ class CloudStreamCatalogLifecycleCoordinator(
     // publish the current provider set. If enumeration fails, no stale provider remains.
     unregisterCurrent(pluginInternalName)
     val providers = adapter.providers(pluginInternalName)
-    providers.forEach(registry::register)
-    val ids = providers.map { it.manifest.id }.toSet()
+    val registeredIds = linkedSetOf<String>()
+    try {
+      providers.forEach { provider ->
+        registry.register(provider)
+        registeredIds += provider.manifest.id
+      }
+    } catch (error: Exception) {
+      // Roll back partial registration so a failed activation cannot leave a half-visible plugin.
+      registeredIds.forEach(registry::unregister)
+      throw error
+    }
+    val ids = registeredIds.toSet()
     providerIdsByPlugin[pluginInternalName] = ids
     return RegistrationReport(
       pluginInternalName = pluginInternalName,
