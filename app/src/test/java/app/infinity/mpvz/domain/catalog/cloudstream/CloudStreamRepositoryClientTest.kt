@@ -69,6 +69,46 @@ class CloudStreamRepositoryClientTest {
   }
 
   @Test
+  fun adamKnightMegaRepoPluginEntriesDecodeCloudStreamMetadata() {
+    // Metadata shape sampled from the public Adam Knight Mega Repo plugins.json.
+    // This fixture tests JSON compatibility only; it does not download or execute a plugin.
+    val plugins = Json.decodeFromString<List<CloudStreamPluginInfo>>(
+      """
+      [
+        {
+          "url": "https://raw.githubusercontent.com/example/provider/movie.cs3",
+          "status": 1,
+          "version": 2,
+          "name": "[Arabic] Example",
+          "internalName": "example",
+          "authors": ["Repository maintainer"],
+          "fileSize": 31166,
+          "repositoryUrl": "https://github.com/example/providers",
+          "language": "ar",
+          "tvTypes": ["TvSeries", "Movie"],
+          "iconUrl": "https://example.org/icon.png",
+          "apiVersion": 1,
+          "fileHash": "sha256-c94b00a5faf005851769037c2f2158117fdcf0faa015a52ba42beab05aa2f8aa"
+        }
+      ]
+      """.trimIndent(),
+    )
+
+    val plugin = plugins.single()
+    assertEquals("example", plugin.internalName)
+    assertEquals("[Arabic] Example", plugin.name)
+    assertEquals(1, plugin.status)
+    assertEquals(1, plugin.apiVersion)
+    assertEquals("ar", plugin.language)
+    assertEquals(listOf("TvSeries", "Movie"), plugin.tvTypes)
+    assertEquals(31166L, plugin.fileSize)
+    assertEquals(
+      "sha256-c94b00a5faf005851769037c2f2158117fdcf0faa015a52ba42beab05aa2f8aa",
+      plugin.fileHash,
+    )
+  }
+
+  @Test
   fun validCs3ArchiveMustContainDexAndPluginManifest() {
     val packageFile = File.createTempFile("cloudstream-valid-", ".cs3")
     try {
