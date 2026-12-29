@@ -16,6 +16,8 @@ import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryStore
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryManager
+import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderRuntime
+import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderRegistry
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.domain.hdr.MpvShaderRuntime
 import app.infinity.mpvz.domain.torrent.TorrentStreamingEngine
@@ -56,6 +58,8 @@ val domainModule =
     single { AndroidCookieJar() }
     single { CatalogProviderRegistry() }
     single { CatalogGlobalSearch(get()) }
+    single { NuvioJsProviderRuntime(get<OkHttpClient>()) }
+    single { NuvioJsProviderRegistry(get(), get()) }
     single { CloudStreamRepositoryClient(get<OkHttpClient>()) }
     single { CloudStreamRepositoryStore(get()) }
     single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
