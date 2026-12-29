@@ -16,6 +16,7 @@ import java.io.File
 class CloudStreamPluginManager(
   private val store: CloudStreamInstalledPluginStore,
   private val runtime: CloudStreamDexRuntime,
+  private val catalogLifecycle: CloudStreamCatalogLifecycleCoordinator? = null,
 ) {
   fun install(packageFile: File, internalName: String): CloudStreamInstalledPluginStore.InstalledPlugin {
     runtime.invalidate(internalName)
@@ -33,7 +34,7 @@ class CloudStreamPluginManager(
 
   /** Attempts every installed package independently so one broken extension cannot block others. */
   fun loadInstalled(): List<ActivationResult> = store.listInstalled().map { plugin ->
-    runCatching { runtime.loadPlugin(plugin.internalName) }
+    runCatching { load(plugin.internalName) }
       .fold(
         onSuccess = { report ->
           ActivationResult(
@@ -60,12 +61,30 @@ class CloudStreamPluginManager(
   fun inspectCompatibility(internalName: String): CloudStreamDexRuntime.CompatibilityReport =
     runtime.inspectCompatibility(internalName)
 
-  fun load(internalName: String): CloudStreamDexRuntime.PluginLoadReport =
-    runtime.loadPlugin(internalName)
+  fun load(internalName: String): CloudStreamDexRuntime.PluginLoadReport {
+    val report = runtime.loadPlugin(internalName)
+    if (report.loaded) {
+      try {
+        catalogLifecycle?.onPluginActivated(internalName)
+      } catch (error: Exception) {
+        runtime.unloadPlugin(internalName)
+        catalogLifecycle?.onPluginUnloaded(internalName)
+        throw IllegalStateException(
+          "Plugin loaded but its catalog providers could not be registered.",
+          error,
+        )
+      }
+    }
+    return report
+  }
 
-  fun unload(internalName: String): Boolean = runtime.unloadPlugin(internalName)
+  fun unload(internalName: String): Boolean {
+    catalogLifecycle?.onPluginUnloaded(internalName)
+    return runtime.unloadPlugin(internalName)
+  }
 
   fun uninstall(internalName: String): Boolean {
+    unload(internalName)
     runtime.invalidate(internalName)
     return store.uninstall(internalName)
   }
