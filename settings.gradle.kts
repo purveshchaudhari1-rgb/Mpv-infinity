@@ -35,6 +35,8 @@ dependencyResolutionManagement {
         includeGroup("com.github.recloudstream.cloudstream")
         includeGroup("com.github.Blatzar")
         includeGroup("com.github.teamnewpipe")
+        // NewPipeExtractor publishes nanojson with this exact case-sensitive group.
+        includeGroup("com.github.TeamNewPipe")
       }
     }
     // Keep mavenCentral() last so JitPack-only groups never fail on Maven Central HTTP 429.
