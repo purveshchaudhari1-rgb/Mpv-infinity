@@ -15,6 +15,7 @@ import app.infinity.mpvz.domain.catalog.CatalogProvider
 import app.infinity.mpvz.domain.catalog.CatalogProviderManifest
 import app.infinity.mpvz.domain.catalog.CatalogStream
 import app.infinity.mpvz.domain.catalog.CatalogSubtitle
+import java.net.URI
 
 /**
  * Host-neutral representation of a provider registered by a CloudStream plugin.
@@ -128,8 +129,8 @@ class CloudStreamCatalogProvider(
         providerId = manifest.id,
         title = entry.title,
         type = entry.type,
-        posterUrl = entry.posterUrl,
-        backdropUrl = entry.backdropUrl,
+        posterUrl = entry.posterUrl?.takeIf(::isSafeHttpUrl),
+        backdropUrl = entry.backdropUrl?.takeIf(::isSafeHttpUrl),
         overview = entry.overview,
         year = entry.year,
         rating = entry.rating,
@@ -163,14 +164,14 @@ class CloudStreamCatalogProvider(
   ): List<CatalogStream> {
     require(media.providerId == manifest.id) { "Media belongs to a different provider" }
     return bridge.streams(descriptor, media, episode).mapNotNull { stream ->
-      if (stream.url.isBlank()) return@mapNotNull null
+      if (!isSafeHttpUrl(stream.url) || !areSafeHeaders(stream.headers)) return@mapNotNull null
       CatalogStream(
         url = stream.url,
         title = stream.title.ifBlank { "Direct" },
         mimeType = stream.mimeType,
         headers = stream.headers,
         subtitles = stream.subtitles.mapNotNull { subtitle ->
-          if (subtitle.url.isBlank()) return@mapNotNull null
+          if (!isSafeHttpUrl(subtitle.url)) return@mapNotNull null
           CatalogSubtitle(
             url = subtitle.url,
             language = subtitle.language,
@@ -198,7 +199,7 @@ class CloudStreamCatalogAdapter(
       descriptor.pluginInternalName == pluginInternalName &&
         descriptor.providerId.isNotBlank() &&
         descriptor.name.isNotBlank() &&
-        descriptor.baseUrl.startsWith("https://", ignoreCase = true) &&
+        isSafeHttpUrl(descriptor.baseUrl, requireHttps = true) &&
         descriptor.supportedTypes.isNotEmpty()
     }.distinctBy { it.providerId }
 
@@ -211,3 +212,21 @@ class CloudStreamCatalogAdapter(
   fun providers(pluginInternalName: String): List<CatalogProvider> =
     adapt(pluginInternalName).providers
 }
+
+/** Reject non-web schemes, malformed authorities, embedded credentials and header injection. */
+private fun isSafeHttpUrl(value: String, requireHttps: Boolean = false): Boolean =
+  runCatching {
+    val uri = URI(value.trim())
+    val scheme = uri.scheme?.lowercase()
+    (scheme == "https" || (!requireHttps && scheme == "http")) &&
+      !uri.host.isNullOrBlank() &&
+      uri.userInfo == null &&
+      uri.port <= 65535
+  }.getOrDefault(false)
+
+private fun areSafeHeaders(headers: Map<String, String>): Boolean =
+  headers.all { (name, value) ->
+    name.isNotBlank() &&
+      name.all { it.isLetterOrDigit() || it in "!#$%&'*+-.^_|~" } &&
+      value.none { it == '\r' || it == '\n' }
+  }
