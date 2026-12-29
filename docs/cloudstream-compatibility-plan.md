@@ -31,3 +31,13 @@ The first implementation track is therefore an independently authored, versioned
 - Do not port GPL implementation code under the app's custom root terms.
 - Do not clear app data, change the application ID, or replace the signing identity as part of this work.
 - Do not promise that every community extension works; extensions may depend on undocumented APIs, third-party libraries, or site-specific behavior.
+
+## Adapter implementation status — 2026-12-29
+
+The app now contains an independently authored host-neutral provider SPI and catalog adapter:
+- `CloudStreamProviderBridge` is the runtime boundary for enumerating registered providers and invoking search, details, and stream extraction.
+- `CloudStreamCatalogProvider` maps provider results, episodes, request headers, MIME types, and subtitles into the existing catalog models.
+- `CloudStreamCatalogAdapter` filters invalid provider descriptors and creates one catalog provider per registered MainAPI.
+- Unit tests cover mapping, invalid HTTP provider descriptors, and rejecting media owned by another provider.
+
+This is the first integration seam, **not a working CloudStream runtime yet**. No concrete implementation of `CloudStreamProviderBridge` is wired to the DEX runtime or dependency injection. The next gate is to implement the bridge against a legally usable, versioned ABI profile, then register/unregister its adapters as plugins load and unload. Until that exists, installed .cs3 packages do not contribute live results to Home Global Search.
