@@ -187,15 +187,27 @@ class CloudStreamCatalogProvider(
 class CloudStreamCatalogAdapter(
   private val bridge: CloudStreamProviderBridge,
 ) {
+  data class AdaptationResult(
+    val providers: List<CatalogProvider>,
+    val rejectedProviderCount: Int,
+  )
+
+  fun adapt(pluginInternalName: String): AdaptationResult {
+    val descriptors = bridge.providers(pluginInternalName)
+    val accepted = descriptors.filter { descriptor ->
+      descriptor.pluginInternalName == pluginInternalName &&
+        descriptor.providerId.isNotBlank() &&
+        descriptor.name.isNotBlank() &&
+        descriptor.baseUrl.startsWith("https://", ignoreCase = true) &&
+        descriptor.supportedTypes.isNotEmpty()
+    }.distinctBy { it.providerId }
+
+    return AdaptationResult(
+      providers = accepted.map { descriptor -> CloudStreamCatalogProvider(descriptor, bridge) },
+      rejectedProviderCount = descriptors.size - accepted.size,
+    )
+  }
+
   fun providers(pluginInternalName: String): List<CatalogProvider> =
-    bridge.providers(pluginInternalName)
-      .filter { descriptor ->
-        descriptor.pluginInternalName == pluginInternalName &&
-          descriptor.providerId.isNotBlank() &&
-          descriptor.name.isNotBlank() &&
-          descriptor.baseUrl.startsWith("https://", ignoreCase = true) &&
-          descriptor.supportedTypes.isNotEmpty()
-      }
-      .distinctBy { it.providerId }
-      .map { descriptor -> CloudStreamCatalogProvider(descriptor, bridge) }
+    adapt(pluginInternalName).providers
 }
