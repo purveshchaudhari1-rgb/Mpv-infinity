@@ -15,6 +15,7 @@ import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginSt
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryStore
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryManager
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.domain.hdr.MpvShaderRuntime
 import app.infinity.mpvz.domain.torrent.TorrentStreamingEngine
@@ -60,6 +61,14 @@ val domainModule =
     single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
     single { CloudStreamDexRuntime(androidContext()) }
     single { CloudStreamPluginManager(get(), get()) }
+    single {
+      CloudStreamRepositoryManager(
+        get(),
+        get(),
+        get(),
+        File(androidContext().cacheDir, "cloudstream/downloads"),
+      )
+    }
     single<OkHttpClient> {
       SharedHttpClient.derive {
         connectTimeout(30, TimeUnit.SECONDS)

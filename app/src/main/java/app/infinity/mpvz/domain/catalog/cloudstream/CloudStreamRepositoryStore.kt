@@ -19,7 +19,7 @@ import java.net.URI
 class CloudStreamRepositoryStore(
   preferences: PreferenceStore,
 ) {
-  private val repositories = preferences.getStringSet(KEY_REPOSITORIES)
+  private val repositories = preferences.getStringSet(KEY_REPOSITORIES, DEFAULT_REPOSITORIES)
 
   @Synchronized
   fun list(): List<String> = repositories.get().asSequence()
@@ -56,5 +56,9 @@ class CloudStreamRepositoryStore(
 
   private companion object {
     const val KEY_REPOSITORIES = "cloudstream_repository_urls"
+    val DEFAULT_REPOSITORIES = setOf(
+      "https://raw.githubusercontent.com/admknight/CloudstreamExtensions/refs/heads/master/repo.json",
+      "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
+    )
   }
 }
