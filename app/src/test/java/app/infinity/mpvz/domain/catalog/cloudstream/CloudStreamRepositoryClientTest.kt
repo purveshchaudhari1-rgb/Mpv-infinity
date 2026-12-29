@@ -127,6 +127,24 @@ class CloudStreamRepositoryClientTest {
   }
 
   @Test
+  fun pluginManifestVersionIsDecodedForUpdateChecks() {
+    val packageFile = File.createTempFile("cloudstream-version-", ".cs3")
+    try {
+      ZipOutputStream(packageFile.outputStream()).use { zip ->
+        zip.putNextEntry(ZipEntry("classes.dex"))
+        zip.write(byteArrayOf(0x64, 0x65, 0x78))
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry("manifest.json"))
+        zip.write("""{"name":"Sample","pluginClassName":"sample.Plugin","version":7}""".toByteArray())
+        zip.closeEntry()
+      }
+      assertEquals(7, validateCloudStreamPackage(packageFile).version)
+    } finally {
+      packageFile.delete()
+    }
+  }
+
+  @Test
   fun emptyDexEntryIsRejected() {
     val packageFile = File.createTempFile("cloudstream-invalid-", ".cs3")
     try {

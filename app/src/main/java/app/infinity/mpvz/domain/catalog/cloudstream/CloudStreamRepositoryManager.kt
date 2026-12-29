@@ -77,6 +77,11 @@ class CloudStreamRepositoryManager(
     }
   }
 
+  suspend fun update(
+    repositoryUrl: String,
+    internalName: String,
+  ): CloudStreamInstalledPluginStore.InstalledPlugin = install(repositoryUrl, internalName)
+
   fun installed(): List<CloudStreamInstalledPluginStore.InstalledPlugin> = plugins.installed()
 
   fun uninstall(internalName: String): Boolean = plugins.uninstall(internalName)

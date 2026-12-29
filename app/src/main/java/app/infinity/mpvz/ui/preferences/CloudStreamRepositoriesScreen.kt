@@ -56,7 +56,7 @@ object CloudStreamRepositoriesScreen : Screen {
     val manager = koinInject<CloudStreamRepositoryManager>()
     val scope = rememberCoroutineScope()
     val repositories = remember { mutableStateListOf<CloudStreamRepositoryManager.RepositoryContents>() }
-    val installed = remember { mutableStateListOf<String>() }
+    val installed = remember { mutableStateListOf<app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore.InstalledPlugin>() }
     var repositoryUrl by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -68,7 +68,7 @@ object CloudStreamRepositoriesScreen : Screen {
         repositories.clear()
         repositories.addAll(manager.refresh())
         installed.clear()
-        installed.addAll(manager.installed().map { it.internalName })
+        installed.addAll(manager.installed())
       } catch (failure: Exception) {
         error = failure.message ?: "Unable to load repositories"
       } finally {
@@ -130,7 +130,7 @@ object CloudStreamRepositoriesScreen : Screen {
                       repositories.addAll(manager.addRepository(repositoryUrl))
                       repositoryUrl = ""
                       installed.clear()
-                      installed.addAll(manager.installed().map { it.internalName })
+                      installed.addAll(manager.installed())
                     } catch (failure: Exception) {
                       error = failure.message ?: "Unable to add repository"
                     } finally {
@@ -172,9 +172,9 @@ object CloudStreamRepositoriesScreen : Screen {
                     color = MaterialTheme.colorScheme.outline,
                   )
                 }
-                if (plugin.internalName in installed) {
-                  Text("Installed", color = MaterialTheme.colorScheme.primary)
-                } else {
+                val installedPlugin = installed.firstOrNull { it.internalName == plugin.internalName }
+                when {
+                  installedPlugin == null -> {
                   OutlinedButton(
                     enabled = !loading,
                     onClick = {
@@ -182,8 +182,8 @@ object CloudStreamRepositoriesScreen : Screen {
                         loading = true
                         error = null
                         try {
-                          manager.install(repository.url, plugin.internalName)
-                          installed.add(plugin.internalName)
+                          val newlyInstalled = manager.install(repository.url, plugin.internalName)
+                          installed.add(newlyInstalled)
                         } catch (failure: Exception) {
                           error = failure.message ?: "Plugin installation failed"
                         } finally {
@@ -192,6 +192,31 @@ object CloudStreamRepositoriesScreen : Screen {
                       }
                     },
                   ) { Text("Install") }
+                  }
+                  installedPlugin != null && plugin.version > (installedPlugin.manifest.version ?: 0) -> {
+                    OutlinedButton(
+                      enabled = !loading,
+                      onClick = {
+                        scope.launch {
+                          loading = true
+                          error = null
+                          try {
+                            val updated = manager.update(repository.url, plugin.internalName)
+                            val index = installed.indexOfFirst { it.internalName == plugin.internalName }
+                            if (index >= 0) installed[index] = updated else installed.add(updated)
+                          } catch (failure: Exception) {
+                            error = failure.message ?: "Plugin update failed"
+                          } finally {
+                            loading = false
+                          }
+                        }
+                      },
+                    ) { Text("Update v${plugin.version}") }
+                  }
+                  else -> Text(
+                    "Installed v${installedPlugin?.manifest?.version ?: "?"}",
+                    color = MaterialTheme.colorScheme.primary,
+                  )
                 }
               }
             }
@@ -206,12 +231,12 @@ object CloudStreamRepositoriesScreen : Screen {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Installed packages", style = MaterialTheme.typography.titleLarge)
             if (installed.isEmpty()) Text("No plugins installed yet.")
-            installed.forEach { internalName ->
+            installed.forEach { installedPlugin ->
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
               ) {
-                Text(internalName, modifier = Modifier.weight(1f))
+                Text(installedPlugin.manifest.name, modifier = Modifier.weight(1f))
                 OutlinedButton(
                   enabled = !loading,
                   onClick = {
@@ -219,8 +244,8 @@ object CloudStreamRepositoriesScreen : Screen {
                       loading = true
                       error = null
                       try {
-                        manager.uninstall(internalName)
-                        installed.remove(internalName)
+                        manager.uninstall(installedPlugin.internalName)
+                        installed.removeAll { it.internalName == installedPlugin.internalName }
                       } catch (failure: Exception) {
                         error = failure.message ?: "Plugin uninstall failed"
                       } finally {

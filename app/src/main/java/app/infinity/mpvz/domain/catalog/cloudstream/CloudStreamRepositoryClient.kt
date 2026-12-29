@@ -230,6 +230,7 @@ data class CloudStreamExtensionManifest(
   val name: String,
   val pluginClassName: String,
   val requiresResources: Boolean = false,
+  val version: Int? = null,
 )
 
 private const val MAX_PLUGIN_MANIFEST_BYTES = 1024 * 1024
