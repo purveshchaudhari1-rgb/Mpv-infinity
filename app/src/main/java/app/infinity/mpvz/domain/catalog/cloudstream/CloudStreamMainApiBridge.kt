@@ -84,7 +84,7 @@ class CloudStreamMainApiBridge(
     val response = api.load(media.id) ?: return CloudStreamDetailsEntry()
     val episodes = when (response) {
       is TvSeriesLoadResponse -> response.episodes
-      is AnimeLoadResponse -> response.episodes
+      is AnimeLoadResponse -> response.episodes.values.flatten()
       else -> emptyList()
     }
     return CloudStreamDetailsEntry(
