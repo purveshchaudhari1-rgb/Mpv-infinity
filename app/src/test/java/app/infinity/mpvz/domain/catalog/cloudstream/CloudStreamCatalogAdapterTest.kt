@@ -61,6 +61,46 @@ class CloudStreamCatalogAdapterTest {
   }
 
   @Test
+  fun adapterRejectsProviderBaseUrlWithEmbeddedCredentials() {
+    val invalid = descriptor.copy(baseUrl = "https://user:pass@example.org")
+    assertTrue(CloudStreamCatalogAdapter(FakeBridge(invalid))
+      .providers("sample-plugin").isEmpty())
+  }
+
+  @Test
+  fun providerDropsUnsafeStreamUrlsHeadersAndSubtitleUrls() = runBlocking {
+    val entries = listOf(
+      CloudStreamStreamEntry(
+        url = "file:///private/video.mp4",
+        title = "Local file",
+      ),
+      CloudStreamStreamEntry(
+        url = "https://cdn.example.org/video.m3u8",
+        title = "Injected header",
+        headers = mapOf("Referer" to "https://example.org\\r\\nX-Evil: yes"),
+      ),
+      CloudStreamStreamEntry(
+        url = "https://cdn.example.org/safe.m3u8",
+        title = "Safe",
+        subtitles = listOf(
+          CloudStreamSubtitleEntry(url = "javascript:alert(1)", label = "Unsafe"),
+          CloudStreamSubtitleEntry(url = "https://cdn.example.org/en.vtt", label = "English"),
+        ),
+      ),
+    )
+    val provider = CloudStreamCatalogAdapter(
+      FakeBridge(descriptor, streamEntries = entries),
+    ).providers("sample-plugin").single()
+    val media = provider.search("space").single()
+    val streams = provider.streams(media)
+
+    assertEquals(1, streams.size)
+    assertEquals("https://cdn.example.org/safe.m3u8", streams.single().url)
+    assertEquals(1, streams.single().subtitles.size)
+    assertEquals("English", streams.single().subtitles.single().label)
+  }
+
+  @Test
   fun adapterReportsRejectedDescriptorsAndDuplicateProviderIds() {
     val duplicate = descriptor.copy(name = "Duplicate")
     val invalid = descriptor.copy(
@@ -94,6 +134,22 @@ class CloudStreamCatalogAdapterTest {
 
   private class FakeBridge(
     private vararg val descriptors: CloudStreamProviderDescriptor,
+    private val streamEntries: List<CloudStreamStreamEntry> = listOf(
+      CloudStreamStreamEntry(
+        url = "https://cdn.example.org/video.m3u8",
+        title = "1080p",
+        mimeType = "application/vnd.apple.mpegurl",
+        headers = mapOf("Referer" to "https://example.org"),
+        subtitles = listOf(
+          CloudStreamSubtitleEntry(
+            url = "https://cdn.example.org/en.vtt",
+            language = "en",
+            label = "English",
+            format = "vtt",
+          ),
+        ),
+      ),
+    ),
   ) : CloudStreamProviderBridge {
     override fun providers(pluginInternalName: String) =
       descriptors.filter { it.pluginInternalName == pluginInternalName || it.providerId == "foreign" }
@@ -130,21 +186,6 @@ class CloudStreamCatalogAdapterTest {
       provider: CloudStreamProviderDescriptor,
       media: CatalogMedia,
       episode: CatalogEpisode?,
-    ) = listOf(
-      CloudStreamStreamEntry(
-        url = "https://cdn.example.org/video.m3u8",
-        title = "1080p",
-        mimeType = "application/vnd.apple.mpegurl",
-        headers = mapOf("Referer" to "https://example.org"),
-        subtitles = listOf(
-          CloudStreamSubtitleEntry(
-            url = "https://cdn.example.org/en.vtt",
-            language = "en",
-            label = "English",
-            format = "vtt",
-          ),
-        ),
-      ),
-    )
+    ) = streamEntries
   }
 }
