@@ -61,6 +61,23 @@ class CloudStreamCatalogAdapterTest {
   }
 
   @Test
+  fun adapterReportsRejectedDescriptorsAndDuplicateProviderIds() {
+    val duplicate = descriptor.copy(name = "Duplicate")
+    val invalid = descriptor.copy(
+      pluginInternalName = "different-plugin",
+      providerId = "foreign",
+    )
+    val adapter = CloudStreamCatalogAdapter(
+      FakeBridge(descriptor, duplicate, invalid),
+    )
+
+    val result = adapter.adapt("sample-plugin")
+
+    assertEquals(1, result.providers.size)
+    assertEquals(2, result.rejectedProviderCount)
+  }
+
+  @Test
   fun providerRejectsMediaOwnedByAnotherProvider() = runBlocking {
     val provider = CloudStreamCatalogAdapter(FakeBridge(descriptor))
       .providers("sample-plugin").single()
@@ -76,10 +93,10 @@ class CloudStreamCatalogAdapterTest {
   }
 
   private class FakeBridge(
-    private val descriptor: CloudStreamProviderDescriptor,
+    private vararg val descriptors: CloudStreamProviderDescriptor,
   ) : CloudStreamProviderBridge {
     override fun providers(pluginInternalName: String) =
-      if (descriptor.pluginInternalName == pluginInternalName) listOf(descriptor) else emptyList()
+      descriptors.filter { it.pluginInternalName == pluginInternalName || it.providerId == "foreign" }
 
     override suspend fun search(
       provider: CloudStreamProviderDescriptor,
