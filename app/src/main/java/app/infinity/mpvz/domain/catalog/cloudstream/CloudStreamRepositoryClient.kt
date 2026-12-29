@@ -199,6 +199,14 @@ data class CloudStreamPluginInfo(
   @SerialName("iconUrl") val iconUrl: String? = null,
   val fileSize: Long? = null,
   val fileHash: String? = null,
+  /**
+   * Optional JVM artifact advertised by repositories that publish cross-platform extensions.
+   * This app currently installs and validates the Android .cs3 DEX artifact only; the JAR is
+   * metadata for future compatibility analysis and is never loaded as executable code here.
+   */
+  val jarUrl: String? = null,
+  val jarHash: String? = null,
+  val jarFileSize: Long? = null,
 )
 
 
