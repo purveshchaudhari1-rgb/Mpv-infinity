@@ -222,16 +222,34 @@ data class CloudStreamExtensionManifest(
   val requiresResources: Boolean = false,
 )
 
+private const val MAX_PLUGIN_MANIFEST_BYTES = 1024 * 1024
+
 internal fun validateCloudStreamPackage(file: File): CloudStreamExtensionManifest {
   require(file.isFile && file.length() > 0L) { "CloudStream plugin package is empty" }
   return ZipFile(file).use { archive ->
     val dex = archive.getEntry("classes.dex")
-    require(dex != null && !dex.isDirectory) { "CloudStream plugin package is missing classes.dex" }
+    require(dex != null && !dex.isDirectory && dex.size > 0L) {
+      "CloudStream plugin package is missing a non-empty classes.dex"
+    }
     val manifest = archive.getEntry("manifest.json")
     require(manifest != null && !manifest.isDirectory) { "CloudStream plugin package is missing manifest.json" }
-    val metadata = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { reader ->
-      Json { ignoreUnknownKeys = true }.decodeFromString<CloudStreamExtensionManifest>(reader.readText())
+    val manifestBytes = archive.getInputStream(manifest).use { input ->
+      val output = java.io.ByteArrayOutputStream()
+      val buffer = ByteArray(8 * 1024)
+      var total = 0
+      while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= MAX_PLUGIN_MANIFEST_BYTES) {
+          "CloudStream plugin manifest exceeds the 1 MB limit"
+        }
+        output.write(buffer, 0, count)
+      }
+      output.toByteArray()
     }
+    val metadata = Json { ignoreUnknownKeys = true }
+      .decodeFromString<CloudStreamExtensionManifest>(manifestBytes.toString(Charsets.UTF_8))
     require(metadata.name.isNotBlank()) { "CloudStream plugin manifest is missing its name" }
     require(metadata.pluginClassName.isNotBlank()) { "CloudStream plugin manifest is missing pluginClassName" }
     require(metadata.pluginClassName.split('.').all { classPart ->
