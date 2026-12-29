@@ -16,6 +16,7 @@ import app.infinity.mpvz.domain.catalog.CatalogProviderManifest
 import app.infinity.mpvz.domain.catalog.CatalogStream
 import app.infinity.mpvz.domain.catalog.CatalogSubtitle
 import com.dokar.quickjs.quickJs
+import com.dokar.quickjs.binding.asyncFunction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
