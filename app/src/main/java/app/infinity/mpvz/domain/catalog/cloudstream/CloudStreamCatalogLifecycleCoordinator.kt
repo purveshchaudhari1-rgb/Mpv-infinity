@@ -38,10 +38,10 @@ class CloudStreamCatalogLifecycleCoordinator(
     // Reconcile atomically from the registry's perspective: remove stale IDs first, then
     // publish the current provider set. If enumeration fails, no stale provider remains.
     unregisterCurrent(pluginInternalName)
-    val providers = adapter.providers(pluginInternalName)
+    val adaptation = adapter.adapt(pluginInternalName)
     val registeredIds = linkedSetOf<String>()
     try {
-      providers.forEach { provider ->
+      adaptation.providers.forEach { provider ->
         registry.register(provider)
         registeredIds += provider.manifest.id
       }
@@ -55,7 +55,7 @@ class CloudStreamCatalogLifecycleCoordinator(
     return RegistrationReport(
       pluginInternalName = pluginInternalName,
       registeredProviderIds = ids.sorted(),
-      rejectedProviderCount = 0,
+      rejectedProviderCount = adaptation.rejectedProviderCount,
     )
   }
 
