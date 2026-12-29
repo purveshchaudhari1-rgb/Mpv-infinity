@@ -51,7 +51,10 @@ class CloudStreamRepositoryClientTest {
         "internalName": "sample",
         "authors": ["Example"],
         "fileSize": 1234,
-        "fileHash": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "fileHash": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "jarUrl": "https://example.org/sample.jar",
+        "jarHash": "sha256-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "jarFileSize": 5678
       }
       """.trimIndent(),
     )
@@ -59,6 +62,9 @@ class CloudStreamRepositoryClientTest {
     assertEquals("sample", plugin.internalName)
     assertEquals(3, plugin.version)
     assertEquals(1234L, plugin.fileSize)
+    assertEquals("https://example.org/sample.jar", plugin.jarUrl)
+    assertEquals("sha256-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", plugin.jarHash)
+    assertEquals(5678L, plugin.jarFileSize)
     assertEquals(1, plugin.authors.size)
   }
 
