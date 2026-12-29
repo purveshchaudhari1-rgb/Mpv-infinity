@@ -312,6 +312,19 @@ object PreferencesScreen : Screen {
           ),
       ),
       SettingsSection(
+        title = "Extensions",
+        tint = colorScheme.onSurfaceVariant,
+        items =
+          listOf(
+            SettingsDestination(
+              title = "CloudStream repositories",
+              summary = "Add repositories and manage extension packages",
+              icon = Icons.RoundedFilled.CloudDone,
+              screen = CloudStreamRepositoriesScreen,
+            ),
+          ),
+      ),
+      SettingsSection(
         title = stringResource(R.string.pref_section_ai),
         tint = colorScheme.onSurfaceVariant,
         items =
