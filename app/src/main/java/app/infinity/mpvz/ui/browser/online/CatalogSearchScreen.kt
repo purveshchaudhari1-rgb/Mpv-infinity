@@ -71,7 +71,7 @@ fun CatalogSearchContent() {
       details = null
       try {
         val provider = registry.get(media.providerId)
-          ?: error("Provider is no longer active. Reopen Online Search.")
+          ?: throw IllegalStateException("Provider is no longer active. Reopen Online Search.")
         val loaded = withContext(Dispatchers.IO) { provider.details(media) }
         details = loaded
         if (loaded.episodes.isEmpty()) loadStreams(media, null)
