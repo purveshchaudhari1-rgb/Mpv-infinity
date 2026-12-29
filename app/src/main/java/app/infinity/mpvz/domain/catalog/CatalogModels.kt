@@ -62,6 +62,7 @@ data class CatalogSubtitle(
   val language: String? = null,
   val label: String? = null,
   val format: String? = null,
+  val headers: Map<String, String> = emptyMap(),
 )
 
 data class CatalogMediaDetails(

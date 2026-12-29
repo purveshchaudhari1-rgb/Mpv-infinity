@@ -316,6 +316,10 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.okhttp)
   implementation(libs.quickjs.kt.android)
+  // Official CloudStream 4.9.1 Android extension API for .cs3 provider compatibility.
+  implementation("com.github.recloudstream.cloudstream:library-android:4.9.1")
+  implementation("com.github.Blatzar:NiceHttp:0.4.18")
+  implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.11")
   implementation(libs.retrofit)
   implementation(libs.retrofit.kotlinx.serialization)
   implementation(libs.coil.compose)

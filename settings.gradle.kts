@@ -32,6 +32,9 @@ dependencyResolutionManagement {
         includeGroup("com.github.marlboro-advance")
         includeGroup("com.github.thegrizzlylabs")
         includeGroup("com.github.nanihadesuka")
+        includeGroup("com.github.recloudstream.cloudstream")
+        includeGroup("com.github.Blatzar")
+        includeGroup("com.github.teamnewpipe")
       }
     }
     // Keep mavenCentral() last so JitPack-only groups never fail on Maven Central HTTP 429.

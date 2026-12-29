@@ -64,6 +64,7 @@ data class CloudStreamSubtitleEntry(
   val language: String? = null,
   val label: String? = null,
   val format: String? = null,
+  val headers: Map<String, String> = emptyMap(),
 )
 
 data class CloudStreamStreamEntry(
@@ -177,6 +178,7 @@ class CloudStreamCatalogProvider(
             language = subtitle.language,
             label = subtitle.label,
             format = subtitle.format,
+            headers = subtitle.headers,
           )
         },
       )

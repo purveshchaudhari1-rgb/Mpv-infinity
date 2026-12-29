@@ -11,6 +11,10 @@ import app.infinity.mpvz.domain.anime4k.Anime4KManager
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
 import app.infinity.mpvz.domain.catalog.CatalogGlobalSearch
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamDexRuntime
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamMainApiBridge
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamProviderBridge
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamCatalogAdapter
+import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamCatalogLifecycleCoordinator
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
 import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
@@ -64,7 +68,16 @@ val domainModule =
     single { CloudStreamRepositoryStore(get()) }
     single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
     single { CloudStreamDexRuntime(androidContext()) }
-    single { CloudStreamPluginManager(get(), get()) }
+    single<CloudStreamProviderBridge> {
+      CloudStreamMainApiBridge(
+        androidContext(),
+        File(androidContext().filesDir, "cloudstream/plugins"),
+        get<OkHttpClient>(),
+      )
+    }
+    single { CloudStreamCatalogAdapter(get()) }
+    single { CloudStreamCatalogLifecycleCoordinator(get(), get()) }
+    single { CloudStreamPluginManager(get(), get(), get()) }
     single {
       CloudStreamRepositoryManager(
         get(),
