@@ -30,6 +30,14 @@ For the requested Movies / Series / Anime global search and MPV playback, the mi
 7. Convert the selected `CatalogStream` through the existing `CatalogStream.toPlaybackItem()` path and open it in the existing MPV player.
 8. On unload, remove provider and extractor registrations, call `beforeUnload`, close plugin resources and invalidate its class loader/cache.
 
+## Repository artifact variants observed
+
+The official `recloudstream/extensions` repository currently publishes plugin-list entries with both:
+- an Android `.cs3` URL plus `fileSize` / `fileHash`; and
+- optional `.jar` URL plus `jarFileSize` / `jarHash` for cross-platform builds.
+
+The app now retains those optional JAR metadata fields when decoding repository entries, and has a parsing test for them. This is metadata-only: the current installer still downloads and validates the `.cs3` DEX artifact, and does not download or execute the JAR. A JVM JAR must not be assumed to be Android-loadable DEX.
+
 ## Compatibility risks that must be handled explicitly
 
 - The upstream `MainAPI.kt` is a large public surface (about 2,500 source lines at the pinned revision), not a tiny interface. Extensions may override additional methods or reference response builders, enums, annotations, settings, network helpers and serialization models.
