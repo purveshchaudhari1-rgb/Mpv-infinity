@@ -77,7 +77,7 @@ class CloudStreamCatalogAdapterTest {
       CloudStreamStreamEntry(
         url = "https://cdn.example.org/video.m3u8",
         title = "Injected header",
-        headers = mapOf("Referer" to "https://example.org\\r\\nX-Evil: yes"),
+        headers = mapOf("Referer" to "https://example.org\r\nX-Evil: yes"),
       ),
       CloudStreamStreamEntry(
         url = "https://cdn.example.org/safe.m3u8",
