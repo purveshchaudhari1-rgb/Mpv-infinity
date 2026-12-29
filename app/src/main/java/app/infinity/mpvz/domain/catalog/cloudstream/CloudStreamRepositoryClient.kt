@@ -88,21 +88,31 @@ class CloudStreamRepositoryClient(
         val body = requireNotNull(response.body) { "Plugin download returned an empty body" }
         val expectedSize = plugin.fileSize
         if (expectedSize != null && expectedSize > 0) {
+          check(expectedSize <= MAX_PLUGIN_BYTES) {
+            "Plugin package exceeds the 100 MB limit"
+          }
           check(body.contentLength() < 0 || body.contentLength() == expectedSize) {
             "Plugin size does not match repository metadata"
           }
         }
+        var downloadedBytes = 0L
         body.byteStream().use { input ->
           temporary.outputStream().buffered().use { output ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var total = 0L
             while (true) {
               val count = input.read(buffer)
               if (count < 0) break
-              total += count
-              check(total <= MAX_PLUGIN_BYTES) { "Plugin package exceeds the 100 MB limit" }
+              downloadedBytes += count
+              check(downloadedBytes <= MAX_PLUGIN_BYTES) {
+                "Plugin package exceeds the 100 MB limit"
+              }
               output.write(buffer, 0, count)
             }
+          }
+        }
+        if (expectedSize != null && expectedSize > 0) {
+          check(downloadedBytes == expectedSize) {
+            "Downloaded plugin size does not match repository metadata"
           }
         }
       }
