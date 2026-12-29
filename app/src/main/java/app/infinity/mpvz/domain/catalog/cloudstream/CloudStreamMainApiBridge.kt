@@ -106,6 +106,7 @@ class CloudStreamMainApiBridge(
     if (data.isBlank()) return emptyList()
 
     val streams = mutableListOf<CloudStreamStreamEntry>()
+    val pendingSubtitles = mutableListOf<CloudStreamSubtitleEntry>()
     api.loadLinks(
       data = data,
       isCasting = false,
@@ -130,8 +131,6 @@ class CloudStreamMainApiBridge(
     pendingSubtitles.clear()
     return streams
   }
-
-  private val pendingSubtitles = mutableListOf<CloudStreamSubtitleEntry>()
 
   private fun resolve(descriptor: CloudStreamProviderDescriptor): MainAPI? {
     val file = pluginFile(descriptor.pluginInternalName)

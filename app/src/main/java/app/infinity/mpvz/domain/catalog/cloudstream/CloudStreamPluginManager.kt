@@ -55,6 +55,26 @@ class CloudStreamPluginManager(
       )
   }
 
+  fun activate(internalName: String): ActivationResult {
+    val installedPlugin = store.listInstalled().firstOrNull { it.internalName == internalName }
+      ?: return ActivationResult(internalName, internalName, false, "Plugin is not installed.")
+    return runCatching { load(internalName) }.fold(
+      onSuccess = { report ->
+        ActivationResult(internalName, installedPlugin.manifest.name, report.loaded, report.details)
+      },
+      onFailure = { error ->
+        ActivationResult(
+          internalName,
+          installedPlugin.manifest.name,
+          false,
+          error.message ?: error.javaClass.simpleName,
+        )
+      },
+    )
+  }
+
+  fun deactivate(internalName: String): Boolean = unload(internalName)
+
   fun resolveEntryPoint(internalName: String): CloudStreamDexRuntime.ResolvedPlugin =
     runtime.resolve(internalName)
 

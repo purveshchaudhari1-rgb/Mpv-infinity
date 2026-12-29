@@ -111,6 +111,7 @@ import app.infinity.mpvz.preferences.preference.collectAsState
 import app.infinity.mpvz.presentation.Screen
 import app.infinity.mpvz.ui.browser.folderlist.FolderListScreen
 import app.infinity.mpvz.ui.browser.music.MusicLibraryContent
+import app.infinity.mpvz.ui.browser.online.CatalogSearchContent
 import app.infinity.mpvz.ui.browser.networkstreaming.NetworkStreamingScreen
 import app.infinity.mpvz.ui.browser.playlist.PlaylistScreen
 import app.infinity.mpvz.ui.browser.recentlyplayed.RecentlyPlayedScreen
@@ -127,6 +128,7 @@ import org.koin.compose.koinInject
 object MainScreen : Screen {
   internal enum class MainTab {
     HOME,
+    ONLINE,
     MUSIC,
     RECENTS,
     PLAYLISTS,
@@ -210,6 +212,7 @@ object MainScreen : Screen {
       ) {
         buildList {
           if (showHomeTab) add(MainTab.HOME)
+          add(MainTab.ONLINE)
           if (showMusicTab) add(MainTab.MUSIC)
           if (showJellyfinTab) add(MainTab.JELLYFIN)
           if (showNavidromeTab) add(MainTab.NAVIDROME)
@@ -402,6 +405,7 @@ object MainScreen : Screen {
               pageStateHolder.SaveableStateProvider(tab.name) {
               when (tab) {
                 MainTab.HOME -> FolderListScreen.Content()
+                MainTab.ONLINE -> CatalogSearchContent()
                 MainTab.MUSIC -> when (musicSourceProvider) {
                   MusicSourceProvider.LOCAL -> MusicLibraryContent()
                   MusicSourceProvider.JELLYFIN ->
@@ -574,6 +578,7 @@ private fun ExpressivePillNavigationBar(
   fun activeTabWidth(tab: MainScreen.MainTab): androidx.compose.ui.unit.Dp =
     when (tab) {
       MainScreen.MainTab.HOME -> 92.dp
+      MainScreen.MainTab.ONLINE -> 100.dp
       MainScreen.MainTab.MUSIC -> 92.dp
       MainScreen.MainTab.RECENTS -> 104.dp
       MainScreen.MainTab.PLAYLISTS -> 108.dp
@@ -751,6 +756,13 @@ private fun ExpressivePillNavigationBar(
                     tint = contentColor,
                     modifier = Modifier.size(22.dp),
                   )
+                MainScreen.MainTab.ONLINE ->
+                  Icon(
+                    Icons.RoundedFilled.Search,
+                    contentDescription = "Online",
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
                 MainScreen.MainTab.MUSIC ->
                   Icon(
                     Icons.RoundedFilled.Audiotrack,
@@ -815,6 +827,7 @@ private fun ExpressivePillNavigationBar(
                   text =
                     when (tab) {
                       MainScreen.MainTab.HOME -> stringResource(R.string.ui_home)
+                      MainScreen.MainTab.ONLINE -> "Online"
                       MainScreen.MainTab.MUSIC -> stringResource(R.string.ui_music)
                       MainScreen.MainTab.RECENTS -> stringResource(R.string.ui_recents)
                       MainScreen.MainTab.PLAYLISTS -> stringResource(R.string.ui_playlists)

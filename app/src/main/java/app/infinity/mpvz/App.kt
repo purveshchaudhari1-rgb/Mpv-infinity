@@ -32,6 +32,7 @@ import app.infinity.mpvz.ui.player.MediaPlaybackService
 import app.infinity.mpvz.ui.player.PlaybackPhase
 import app.infinity.mpvz.ui.player.PlaybackSession
 import app.infinity.mpvz.ui.player.PlayerActivity
+import com.lagradost.cloudstream3.CommonActivity
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -143,6 +144,7 @@ class App :
   }
 
   override fun onActivityStarted(activity: Activity) {
+    CommonActivity.setActivityInstance(activity)
     if (startedActivityCount++ == 0) {
       isInForeground = true
       getKoin().get<app.infinity.mpvz.domain.syncplay.SyncplayManager>().onAppForegrounded()
@@ -153,7 +155,10 @@ class App :
 
   override fun onActivityStopped(activity: Activity) {
     startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
-    if (startedActivityCount == 0) isInForeground = false
+    if (startedActivityCount == 0) {
+      isInForeground = false
+      CommonActivity.setActivityInstance(null)
+    }
     if (startedActivityCount == 0 && !activity.isChangingConfigurations) {
       pauseVideoWhenBackgroundPlaybackDisabled(activity)
       MediaPlaybackService.onAppBackgrounded()

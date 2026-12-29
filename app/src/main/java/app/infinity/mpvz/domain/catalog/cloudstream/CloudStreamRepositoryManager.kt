@@ -84,5 +84,12 @@ class CloudStreamRepositoryManager(
 
   fun installed(): List<CloudStreamInstalledPluginStore.InstalledPlugin> = plugins.installed()
 
+  fun loadInstalled(): List<CloudStreamPluginManager.ActivationResult> = plugins.loadInstalled()
+
+  fun activate(internalName: String): CloudStreamPluginManager.ActivationResult =
+    plugins.activate(internalName)
+
+  fun deactivate(internalName: String): Boolean = plugins.deactivate(internalName)
+
   fun uninstall(internalName: String): Boolean = plugins.uninstall(internalName)
 }

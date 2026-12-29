@@ -8,6 +8,7 @@
 package app.infinity.mpvz.domain.catalog.cloudstream
 
 import android.content.Context
+import com.lagradost.cloudstream3.CommonActivity
 import android.content.res.AssetManager
 import android.content.res.Resources
 import android.os.Build
@@ -209,7 +210,7 @@ class CloudStreamDexRuntime(
           method.parameterTypes.contentEquals(arrayOf(Context::class.java))
       }
       if (contextLoad != null) {
-        contextLoad.invoke(instance, context)
+        contextLoad.invoke(instance, CommonActivity.activity ?: context)
       } else {
         resolved.entryPoint.getMethod("load").invoke(instance)
       }

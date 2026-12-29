@@ -21,6 +21,11 @@ object CommonActivity {
     activity = value
   }
 
+  fun showToast(message: Int) {
+    val ctx = activity ?: CloudStreamApp.context ?: return
+    showToast(runCatching { ctx.getString(message) }.getOrNull())
+  }
+
   fun showToast(message: String?) {
     if (message.isNullOrBlank()) return
     val ctx: Context = activity ?: CloudStreamApp.context ?: return
