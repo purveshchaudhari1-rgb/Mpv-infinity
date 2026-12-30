@@ -47,6 +47,7 @@ import app.infinity.mpvz.domain.catalog.CatalogProvider
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
 import app.infinity.mpvz.domain.catalog.CatalogStream
 import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderManager
+import app.infinity.mpvz.domain.catalog.nuvio.RepositoryProviderSummary
 import app.infinity.mpvz.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,6 +72,8 @@ fun CatalogProvidersContent() {
   var repositoryError by remember { mutableStateOf<String?>(null) }
   var repositoryUrls by remember { mutableStateOf(providerManager.repositories()) }
   var installedProviders by remember { mutableStateOf(providerManager.installed()) }
+  var availableProviders by remember { mutableStateOf<List<RepositoryProviderSummary>>(emptyList()) }
+  var browsingRepository by remember { mutableStateOf<String?>(null) }
   var category by remember { mutableIntStateOf(0) }
   var mediaItems by remember { mutableStateOf<List<CatalogMedia>>(emptyList()) }
   var loading by remember { mutableStateOf(false) }
