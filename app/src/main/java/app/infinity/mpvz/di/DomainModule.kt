@@ -10,18 +10,9 @@ package app.infinity.mpvz.di
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
 import app.infinity.mpvz.domain.catalog.CatalogGlobalSearch
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamDexRuntime
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamMainApiBridge
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamProviderBridge
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamCatalogAdapter
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamCatalogLifecycleCoordinator
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamInstalledPluginStore
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryClient
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryStore
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamRepositoryManager
 import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderRuntime
 import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderRegistry
+import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderManager
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.domain.hdr.MpvShaderRuntime
 import app.infinity.mpvz.domain.torrent.TorrentStreamingEngine
@@ -64,28 +55,7 @@ val domainModule =
     single { CatalogGlobalSearch(get()) }
     single { NuvioJsProviderRuntime(get<OkHttpClient>()) }
     single { NuvioJsProviderRegistry(get(), get()) }
-    single { CloudStreamRepositoryClient(get<OkHttpClient>()) }
-    single { CloudStreamRepositoryStore(get()) }
-    single { CloudStreamInstalledPluginStore(File(androidContext().filesDir, "cloudstream/plugins")) }
-    single { CloudStreamDexRuntime(androidContext()) }
-    single<CloudStreamProviderBridge> {
-      CloudStreamMainApiBridge(
-        androidContext(),
-        File(androidContext().filesDir, "cloudstream/plugins"),
-        get<OkHttpClient>(),
-      )
-    }
-    single { CloudStreamCatalogAdapter(get()) }
-    single { CloudStreamCatalogLifecycleCoordinator(get(), get()) }
-    single { CloudStreamPluginManager(get(), get(), get()) }
-    single {
-      CloudStreamRepositoryManager(
-        get(),
-        get(),
-        get(),
-        File(androidContext().cacheDir, "cloudstream/downloads"),
-      )
-    }
+    single { NuvioJsProviderManager(androidContext(), get<OkHttpClient>(), get()) }
     single<OkHttpClient> {
       SharedHttpClient.derive {
         connectTimeout(30, TimeUnit.SECONDS)

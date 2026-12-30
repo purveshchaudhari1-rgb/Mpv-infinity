@@ -24,6 +24,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -45,7 +46,7 @@ import app.infinity.mpvz.domain.catalog.CatalogMediaType
 import app.infinity.mpvz.domain.catalog.CatalogProvider
 import app.infinity.mpvz.domain.catalog.CatalogProviderRegistry
 import app.infinity.mpvz.domain.catalog.CatalogStream
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
+import app.infinity.mpvz.domain.catalog.nuvio.NuvioJsProviderManager
 import app.infinity.mpvz.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,7 +57,7 @@ import org.koin.compose.koinInject
 fun CatalogProvidersContent() {
   val context = LocalContext.current
   val registry = koinInject<CatalogProviderRegistry>()
-  val cloudStream = koinInject<CloudStreamPluginManager>()
+  val providerManager = koinInject<NuvioJsProviderManager>()
   val scope = rememberCoroutineScope()
   val preferences = remember(context) {
     context.getSharedPreferences("catalog_provider_home", android.content.Context.MODE_PRIVATE)
@@ -65,6 +66,11 @@ fun CatalogProvidersContent() {
   var activationErrors by remember { mutableStateOf<List<String>>(emptyList()) }
   var selectedProviderId by remember { mutableStateOf(preferences.getString("selected_provider", null)) }
   var menuExpanded by remember { mutableStateOf(false) }
+  var repositoryUrl by remember { mutableStateOf("https://raw.githubusercontent.com/SA7ANI/cb-providers/main/manifest.json") }
+  var providerIdInput by remember { mutableStateOf("") }
+  var repositoryError by remember { mutableStateOf<String?>(null) }
+  var repositoryUrls by remember { mutableStateOf(providerManager.repositories()) }
+  var installedProviders by remember { mutableStateOf(providerManager.installed()) }
   var category by remember { mutableIntStateOf(0) }
   var mediaItems by remember { mutableStateOf<List<CatalogMedia>>(emptyList()) }
   var loading by remember { mutableStateOf(false) }
@@ -79,11 +85,10 @@ fun CatalogProvidersContent() {
       loading = true
       error = null
       try {
-        activationErrors = withContext(Dispatchers.IO) {
-          cloudStream.loadInstalled().filterNot { it.activated }
-            .map { "${it.displayName}: ${it.details}" }
-        }
+        activationErrors = withContext(Dispatchers.IO) { providerManager.loadInstalled() }
         providers = withContext(Dispatchers.IO) { registry.all().sortedBy { it.manifest.name.lowercase() } }
+        repositoryUrls = providerManager.repositories()
+        installedProviders = providerManager.installed()
         val selected = selectedProviderId?.takeIf { id -> providers.any { it.manifest.id == id } }
           ?: providers.firstOrNull()?.manifest?.id
         selectedProviderId = selected
@@ -208,7 +213,7 @@ fun CatalogProvidersContent() {
       }
       if (loading) CircularProgressIndicator()
       if (providers.isEmpty() && !loading) {
-        Text("No active providers. Install a CloudStream plugin, then refresh.")
+        Text("No active JavaScript providers. Add a JSON repository and install a provider.")
       }
       LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(mediaItems, key = { "${it.providerId}:${it.id}" }) { media ->
