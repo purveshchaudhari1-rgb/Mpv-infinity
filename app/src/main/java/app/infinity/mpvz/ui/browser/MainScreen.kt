@@ -129,6 +129,7 @@ object MainScreen : Screen {
   internal enum class MainTab {
     HOME,
     ONLINE,
+    PROVIDERS,
     MUSIC,
     RECENTS,
     PLAYLISTS,
@@ -213,6 +214,7 @@ object MainScreen : Screen {
         buildList {
           if (showHomeTab) add(MainTab.HOME)
           add(MainTab.ONLINE)
+          add(MainTab.PROVIDERS)
           if (showMusicTab) add(MainTab.MUSIC)
           if (showJellyfinTab) add(MainTab.JELLYFIN)
           if (showNavidromeTab) add(MainTab.NAVIDROME)
@@ -406,6 +408,7 @@ object MainScreen : Screen {
               when (tab) {
                 MainTab.HOME -> FolderListScreen.Content()
                 MainTab.ONLINE -> CatalogSearchContent()
+                MainTab.PROVIDERS -> app.infinity.mpvz.ui.browser.online.CatalogProvidersContent()
                 MainTab.MUSIC -> when (musicSourceProvider) {
                   MusicSourceProvider.LOCAL -> MusicLibraryContent()
                   MusicSourceProvider.JELLYFIN ->
@@ -579,6 +582,7 @@ private fun ExpressivePillNavigationBar(
     when (tab) {
       MainScreen.MainTab.HOME -> 92.dp
       MainScreen.MainTab.ONLINE -> 100.dp
+      MainScreen.MainTab.PROVIDERS -> 112.dp
       MainScreen.MainTab.MUSIC -> 92.dp
       MainScreen.MainTab.RECENTS -> 104.dp
       MainScreen.MainTab.PLAYLISTS -> 108.dp
@@ -763,6 +767,13 @@ private fun ExpressivePillNavigationBar(
                     tint = contentColor,
                     modifier = Modifier.size(22.dp),
                   )
+                MainScreen.MainTab.PROVIDERS ->
+                  Icon(
+                    Icons.RoundedFilled.VideoLibrary,
+                    contentDescription = "Providers",
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
                 MainScreen.MainTab.MUSIC ->
                   Icon(
                     Icons.RoundedFilled.Audiotrack,
@@ -828,6 +839,7 @@ private fun ExpressivePillNavigationBar(
                     when (tab) {
                       MainScreen.MainTab.HOME -> stringResource(R.string.ui_home)
                       MainScreen.MainTab.ONLINE -> "Online"
+                      MainScreen.MainTab.PROVIDERS -> "Providers"
                       MainScreen.MainTab.MUSIC -> stringResource(R.string.ui_music)
                       MainScreen.MainTab.RECENTS -> stringResource(R.string.ui_recents)
                       MainScreen.MainTab.PLAYLISTS -> stringResource(R.string.ui_playlists)
