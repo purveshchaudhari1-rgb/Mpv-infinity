@@ -73,12 +73,19 @@ class NuvioJsProviderManager(
   }
 
   @Synchronized
+  fun availableProviders(manifestUrl: String): List<RepositoryProviderSummary> {
+    val manifest = fetchManifest(normalizeManifestUrl(manifestUrl))
+    return manifest.entries.map { entry ->
+      RepositoryProviderSummary(entry.id, entry.name, entry.version, entry.enabled, entry.supportedTypes)
+    }.sortedBy { it.name.lowercase() }
+  }
+
+  @Synchronized
   fun install(repositoryUrl: String, providerId: String): InstalledJsProvider {
     val repoUrl = normalizeManifestUrl(repositoryUrl)
     val repo = fetchManifest(repoUrl)
     val entry = repo.entries.firstOrNull { it.id == providerId }
       ?: error("Provider '$providerId' was not found in this repository")
-    require(entry.enabled) { "This provider is disabled by its repository" }
     val sourceUrl = resolveProviderUrl(repoUrl, entry.filename)
     val source = fetchText(sourceUrl)
     require(source.isNotBlank()) { "Provider JavaScript is empty" }
@@ -257,4 +264,13 @@ data class RepositorySummary(
   val name: String,
   val version: String,
   val providerCount: Int,
+)
+
+@Serializable
+data class RepositoryProviderSummary(
+  val id: String,
+  val name: String,
+  val version: String,
+  val enabledByDefault: Boolean,
+  val supportedTypes: List<String>,
 )
