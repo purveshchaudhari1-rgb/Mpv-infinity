@@ -40,6 +40,21 @@ class CatalogProviderRegistry {
   @Synchronized
   fun all(): List<CatalogProvider> = providers.values.toList()
 
+  suspend fun latest(providerId: String, page: Int = 1, type: CatalogMediaType? = null): List<CatalogMedia> {
+    val provider = get(providerId) ?: return emptyList()
+    if (type != null && type !in provider.manifest.supportedTypes) return emptyList()
+    return try {
+      provider.latest(page.coerceAtLeast(1), type)
+        .filter { it.id.isNotBlank() && it.title.isNotBlank() && (type == null || it.type == type) }
+        .map { if (it.providerId == provider.manifest.id) it else it.copy(providerId = provider.manifest.id) }
+        .distinctBy { "${it.providerId}:${it.id}" }
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
   suspend fun search(
     query: String,
     type: CatalogMediaType? = null,
