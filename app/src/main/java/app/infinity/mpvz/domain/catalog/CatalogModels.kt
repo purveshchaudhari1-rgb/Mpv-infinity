@@ -75,6 +75,9 @@ interface CatalogProvider {
 
   suspend fun search(query: String, type: CatalogMediaType? = null): List<CatalogMedia>
 
+  /** Provider homepage feed. Providers without a native homepage may return an empty list. */
+  suspend fun latest(page: Int = 1, type: CatalogMediaType? = null): List<CatalogMedia> = emptyList()
+
   suspend fun details(media: CatalogMedia): CatalogMediaDetails
 
   suspend fun streams(
