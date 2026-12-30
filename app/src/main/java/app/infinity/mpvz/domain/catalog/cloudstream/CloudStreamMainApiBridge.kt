@@ -12,6 +12,7 @@ import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
@@ -74,6 +75,36 @@ class CloudStreamMainApiBridge(
         rating = result.score?.toString(),
       )
     }
+  }
+
+  override suspend fun latest(
+    provider: CloudStreamProviderDescriptor,
+    page: Int,
+    type: CatalogMediaType?,
+  ): List<CloudStreamSearchEntry> {
+    val api = resolve(provider) ?: return emptyList()
+    if (!api.hasMainPage) return emptyList()
+    val requests = api.mainPage.filter { it.name.isNotBlank() && it.data.isNotBlank() }
+    if (requests.isEmpty()) return emptyList()
+    return requests.flatMap { request ->
+      val response = api.getMainPage(
+        page.coerceAtLeast(1),
+        MainPageRequest(request.name, request.data, request.horizontalImages),
+      )
+      response?.items.orEmpty().flatMap { section -> section.list }
+    }.mapNotNull { result ->
+      val mediaType = toCatalogType(result.type) ?: return@mapNotNull null
+      if (type != null && mediaType != type) return@mapNotNull null
+      if (result.url.isBlank() || result.name.isBlank()) return@mapNotNull null
+      CloudStreamSearchEntry(
+        id = result.url,
+        title = result.name,
+        type = mediaType,
+        posterUrl = result.posterUrl,
+        year = readInt(result, "year"),
+        rating = result.score?.toString(),
+      )
+    }.distinctBy { it.id }
   }
 
   override suspend fun details(
