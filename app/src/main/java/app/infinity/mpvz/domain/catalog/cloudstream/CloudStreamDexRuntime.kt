@@ -13,7 +13,8 @@ import android.content.res.AssetManager
 import android.content.res.Resources
 import android.os.Build
 import java.lang.reflect.InvocationTargetException
-import dalvik.system.DexClassLoader
+import com.lagradost.cloudstream3.APIHolder
+import dalvik.system.PathClassLoader
 import java.io.File
 
 /**
@@ -54,9 +55,8 @@ class CloudStreamDexRuntime(
     val details: String,
   )
 
-  private val optimizedDirectory = File(context.codeCacheDir, "cloudstream-dex")
-  private val parentClassLoader = context.classLoader
-  private val loaders = mutableMapOf<String, DexClassLoader>()
+    private val parentClassLoader = context.classLoader
+  private val loaders = mutableMapOf<String, PathClassLoader>()
   private val loadedPlugins = mutableMapOf<String, Any>()
   private val pluginAssetManagers = mutableMapOf<String, AssetManager>()
 
@@ -72,18 +72,8 @@ class CloudStreamDexRuntime(
     }
 
     val manifest = validateCloudStreamPackage(packageFile)
-    require(optimizedDirectory.exists() || optimizedDirectory.mkdirs()) {
-      "Unable to create DEX optimization directory"
-    }
-    require(optimizedDirectory.isDirectory) { "DEX optimization path is not a directory" }
-
     val loader = loaders.getOrPut(internalName) {
-      DexClassLoader(
-        packageFile.absolutePath,
-        optimizedDirectory.absolutePath,
-        null,
-        parentClassLoader,
-      )
+      PathClassLoader(packageFile.absolutePath, parentClassLoader)
     }
     val entryPoint = try {
       loader.loadClass(manifest.pluginClassName)
@@ -242,6 +232,10 @@ class CloudStreamDexRuntime(
     val instance = loadedPlugins.remove(internalName) ?: return false
     return try {
       instance.javaClass.getMethod("beforeUnload").invoke(instance)
+      // Match CloudStream's unload lifecycle: a plugin's providers must not remain visible
+      // after its class loader is discarded, even if beforeUnload() does not unregister them.
+      val pluginPath = File(pluginDirectory, "$internalName.cs3").absolutePath
+      APIHolder.allProviders.removeAll { provider -> provider.sourcePlugin == pluginPath }
       closeAssetManager(pluginAssetManagers.remove(internalName))
       true
     } catch (error: ReflectiveOperationException) {
