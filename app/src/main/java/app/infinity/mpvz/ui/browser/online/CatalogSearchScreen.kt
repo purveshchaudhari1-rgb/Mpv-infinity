@@ -42,6 +42,7 @@ fun CatalogSearchContent() {
   var streams by remember { mutableStateOf<List<CatalogStream>>(emptyList()) }
   var loading by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
+  var activationErrors by remember { mutableStateOf<List<String>>(emptyList()) }
 
   fun loadStreams(media: CatalogMedia, episode: CatalogEpisode?) {
     scope.launch {
@@ -115,7 +116,10 @@ fun CatalogSearchContent() {
           loading = true
           error = null
           try {
-            withContext(Dispatchers.IO) { cloudStream.loadInstalled() }
+            activationErrors = withContext(Dispatchers.IO) {
+              cloudStream.loadInstalled().filterNot { it.activated }
+                .map { "${it.displayName}: ${it.details}" }
+            }
             results = withContext(Dispatchers.IO) { search.search(query) }
             tab = 0
           } catch (failure: Exception) {
@@ -126,6 +130,12 @@ fun CatalogSearchContent() {
         }
       }) { Text("Search") }
 
+      activationErrors.forEach { message ->
+        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+      }
+      if (registry.all().isEmpty() && results.query.isNotBlank() && activationErrors.isEmpty()) {
+        Text("No providers are active. Check the installed plugin packages.", color = MaterialTheme.colorScheme.error)
+      }
       TabRow(selectedTabIndex = tab) {
         listOf("Movies", "Series", "Anime").forEachIndexed { index, label ->
           Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
