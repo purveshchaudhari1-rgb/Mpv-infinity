@@ -769,7 +769,7 @@ private fun ExpressivePillNavigationBar(
                   )
                 MainScreen.MainTab.PROVIDERS ->
                   Icon(
-                    Icons.RoundedFilled.VideoLibrary,
+                    Icons.RoundedFilled.Movie,
                     contentDescription = "Providers",
                     tint = contentColor,
                     modifier = Modifier.size(22.dp),
