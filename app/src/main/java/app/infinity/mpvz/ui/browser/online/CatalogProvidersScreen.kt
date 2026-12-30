@@ -117,6 +117,25 @@ fun CatalogProvidersContent() {
     }
   }
 
+  fun loadStreams(media: CatalogMedia, episodeId: String?, episodeTitle: String?) {
+    scope.launch {
+      loading = true
+      error = null
+      selectedEpisodeTitle = episodeTitle
+      try {
+        val provider = registry.get(media.providerId)
+          ?: throw IllegalStateException("Provider is no longer active.")
+        val episode = details?.episodes?.firstOrNull { it.id == episodeId }
+        streams = withContext(Dispatchers.IO) { provider.streams(media, episode) }
+        if (streams.isEmpty()) error = "No playable streams were returned."
+      } catch (failure: Exception) {
+        error = failure.message ?: "Unable to load streams"
+      } finally {
+        loading = false
+      }
+    }
+  }
+
   fun openMedia(media: CatalogMedia) {
     scope.launch {
       loading = true
@@ -151,25 +170,6 @@ fun CatalogProvidersContent() {
       if (stream.subtitles.isNotEmpty()) putExtra("subs", stream.subtitles.map { it.url }.toTypedArray())
     }
     context.startActivity(intent)
-  }
-
-  fun loadStreams(media: CatalogMedia, episodeId: String?, episodeTitle: String?) {
-    scope.launch {
-      loading = true
-      error = null
-      selectedEpisodeTitle = episodeTitle
-      try {
-        val provider = registry.get(media.providerId)
-          ?: throw IllegalStateException("Provider is no longer active.")
-        val episode = details?.episodes?.firstOrNull { it.id == episodeId }
-        streams = withContext(Dispatchers.IO) { provider.streams(media, episode) }
-        if (streams.isEmpty()) error = "No playable streams were returned."
-      } catch (failure: Exception) {
-        error = failure.message ?: "Unable to load streams"
-      } finally {
-        loading = false
-      }
-    }
   }
 
   LaunchedEffect(Unit) { refreshProviders() }
