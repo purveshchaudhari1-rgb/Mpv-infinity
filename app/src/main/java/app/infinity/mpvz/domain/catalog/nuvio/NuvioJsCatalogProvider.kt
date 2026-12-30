@@ -32,10 +32,13 @@ import java.util.concurrent.TimeUnit
 /**
  * Small, host-neutral Nuvio-style JavaScript provider contract.
  *
- * A provider script may expose:
- *   search(query, mediaType) -> [{ id, title, type, posterUrl, overview, year }]
+ * A provider script may expose either global functions or CommonJS exports:
+ *   module.exports = { search, latest, details, getStreams }
+ *   search(query, mediaType), latest(page, mediaType), details(id, mediaType)
  *   getStreams(tmdbId, mediaType, seasonNumber, episodeNumber)
- *     -> [{ url, name/title, quality, mimeType, headers, subtitles }]
+ *
+ * Catalog methods are optional: stream-only Nuvio providers can resolve playback links,
+ * but cannot populate the Home latest feed unless they implement latest().
  *
  * This is intentionally not a CloudStream .cs3 runtime. It executes JavaScript only and does
  * not expose Android APIs, filesystem access, reflection, or arbitrary native bindings.
@@ -57,8 +60,10 @@ class NuvioJsProviderRuntime(
     val queryLiteral = json.encodeToString(query)
     val typeLiteral = json.encodeToString(type?.toNuvioType())
     val output = evaluate(source, """
-      typeof search === "function"
-        ? JSON.stringify((await search($queryLiteral, $typeLiteral)) ?? [])
+      const provider = globalThis.__mpvProvider || {};
+      const searchFn = provider.search || globalThis.search;
+      typeof searchFn === "function"
+        ? JSON.stringify((await searchFn($queryLiteral, $typeLiteral)) ?? [])
         : "[]"
     """.trimIndent())
     return json.decodeFromString(output)
@@ -75,8 +80,27 @@ class NuvioJsProviderRuntime(
     val seasonLiteral = episode?.seasonNumber?.toString() ?: "null"
     val episodeLiteral = episode?.episodeNumber?.toString() ?: "null"
     val output = evaluate(source, """
-      if (typeof getStreams !== "function") throw new Error("Provider must export getStreams()");
-      JSON.stringify((await getStreams($idLiteral, $typeLiteral, $seasonLiteral, $episodeLiteral)) ?? [])
+      const provider = globalThis.__mpvProvider || {};
+      const streamsFn = provider.getStreams || globalThis.getStreams;
+      if (typeof streamsFn !== "function") throw new Error("Provider must export getStreams()");
+      JSON.stringify((await streamsFn($idLiteral, $typeLiteral, $seasonLiteral, $episodeLiteral)) ?? [])
+    """.trimIndent())
+    return json.decodeFromString(output)
+  }
+
+  suspend fun latest(
+    source: String,
+    page: Int,
+    type: CatalogMediaType,
+  ): List<JsSearchResult> {
+    val pageLiteral = page.coerceAtLeast(1).toString()
+    val typeLiteral = json.encodeToString(type.toNuvioType())
+    val output = evaluate(source, """
+      const provider = globalThis.__mpvProvider || {};
+      const latestFn = provider.latest || provider.getLatest || globalThis.latest || globalThis.getLatest;
+      typeof latestFn === "function"
+        ? JSON.stringify((await latestFn($pageLiteral, $typeLiteral)) ?? [])
+        : "[]"
     """.trimIndent())
     return json.decodeFromString(output)
   }
@@ -100,7 +124,12 @@ class NuvioJsProviderRuntime(
                   headers: { get: () => null }
                 };
               };
+              // Nuvio providers use CommonJS module.exports. Keep this sandbox isolated:
+              // no Node, Android, filesystem, or native module access is exposed.
+              const module = { exports: {} };
+              const exports = module.exports;
               $source
+              globalThis.__mpvProvider = module.exports || {};
               await (async () => {
                 const result = await (async () => { $expression })();
                 return JSON.stringify(result);
@@ -170,6 +199,26 @@ class NuvioJsCatalogProvider(
         rating = result.rating,
       )
     }
+
+  override suspend fun latest(page: Int, type: CatalogMediaType?): List<CatalogMedia> {
+    val selectedType = type ?: return emptyList()
+    return runtime.latest(source, page, selectedType).mapNotNull { result ->
+      val id = result.id?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+      val title = result.title?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+      val mediaType = result.type?.toCatalogType() ?: selectedType
+      CatalogMedia(
+        id = id,
+        providerId = manifest.id,
+        title = title,
+        type = mediaType,
+        posterUrl = result.posterUrl?.takeIf(::isSafeWebUrl),
+        backdropUrl = result.backdropUrl?.takeIf(::isSafeWebUrl),
+        overview = result.overview,
+        year = result.year,
+        rating = result.rating,
+      )
+    }
+  }
 
   override suspend fun details(media: CatalogMedia): CatalogMediaDetails {
     require(media.providerId == manifest.id) { "Media belongs to a different provider" }
