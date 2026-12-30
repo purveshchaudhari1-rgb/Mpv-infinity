@@ -90,6 +90,12 @@ interface CloudStreamProviderBridge {
     type: CatalogMediaType?,
   ): List<CloudStreamSearchEntry>
 
+  suspend fun latest(
+    provider: CloudStreamProviderDescriptor,
+    page: Int,
+    type: CatalogMediaType?,
+  ): List<CloudStreamSearchEntry> = emptyList()
+
   suspend fun details(
     provider: CloudStreamProviderDescriptor,
     media: CatalogMedia,
@@ -124,6 +130,22 @@ class CloudStreamCatalogProvider(
     type: CatalogMediaType?,
   ): List<CatalogMedia> =
     bridge.search(descriptor, query, type).mapNotNull { entry ->
+      if (entry.id.isBlank() || entry.title.isBlank()) return@mapNotNull null
+      CatalogMedia(
+        id = entry.id,
+        providerId = manifest.id,
+        title = entry.title,
+        type = entry.type,
+        posterUrl = entry.posterUrl?.takeIf(::isSafeHttpUrl),
+        backdropUrl = entry.backdropUrl?.takeIf(::isSafeHttpUrl),
+        overview = entry.overview,
+        year = entry.year,
+        rating = entry.rating,
+      )
+    }
+
+  override suspend fun latest(page: Int, type: CatalogMediaType?): List<CatalogMedia> =
+    bridge.latest(descriptor, page, type).mapNotNull { entry ->
       if (entry.id.isBlank() || entry.title.isBlank()) return@mapNotNull null
       CatalogMedia(
         id = entry.id,
