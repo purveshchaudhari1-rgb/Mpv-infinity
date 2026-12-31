@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.infinity.mpvz.domain.catalog.*
-import app.infinity.mpvz.domain.catalog.cloudstream.CloudStreamPluginManager
 import app.infinity.mpvz.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,7 +30,6 @@ fun CatalogSearchContent() {
   val context = LocalContext.current
   val search = koinInject<CatalogGlobalSearch>()
   val registry = koinInject<CatalogProviderRegistry>()
-  val cloudStream = koinInject<CloudStreamPluginManager>()
   val scope = rememberCoroutineScope()
   var query by remember { mutableStateOf("") }
   var results by remember { mutableStateOf(CatalogGlobalSearchResults("", emptyList(), emptyList(), emptyList())) }
@@ -42,7 +40,6 @@ fun CatalogSearchContent() {
   var streams by remember { mutableStateOf<List<CatalogStream>>(emptyList()) }
   var loading by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
-  var activationErrors by remember { mutableStateOf<List<String>>(emptyList()) }
 
   fun loadStreams(media: CatalogMedia, episode: CatalogEpisode?) {
     scope.launch {
@@ -116,10 +113,6 @@ fun CatalogSearchContent() {
           loading = true
           error = null
           try {
-            activationErrors = withContext(Dispatchers.IO) {
-              cloudStream.loadInstalled().filterNot { it.activated }
-                .map { "${it.displayName}: ${it.details}" }
-            }
             results = withContext(Dispatchers.IO) { search.search(query) }
             tab = 0
           } catch (failure: Exception) {
@@ -130,10 +123,7 @@ fun CatalogSearchContent() {
         }
       }) { Text("Search") }
 
-      activationErrors.forEach { message ->
-        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-      }
-      if (registry.all().isEmpty() && results.query.isNotBlank() && activationErrors.isEmpty()) {
+      if (registry.all().isEmpty() && results.query.isNotBlank()) {
         Text("No providers are active. Check the installed plugin packages.", color = MaterialTheme.colorScheme.error)
       }
       TabRow(selectedTabIndex = tab) {
