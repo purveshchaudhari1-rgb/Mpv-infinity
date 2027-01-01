@@ -230,6 +230,8 @@ jobs:
 
       - name: Test download validator migration
         run: python3 scripts/tests/download_validator_migration_test.py
+      - name: Test navigation glass and browser-to-MPV contracts
+        run: python3 scripts/tests/navigation_glass_contract_test.py
 
       - name: Restore Robolectric Android artifacts
         uses: actions/cache@v5
