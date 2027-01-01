@@ -671,7 +671,7 @@ half4 main(float2 p) {
     assertTrue(!navBody.contains("retainedFinalDrag"))
     // Owner-requested removal of the legacy streaming screen changes this navigation-only fingerprint.
     // mpvRx Profile tab: a fifth navigation entry joins the pill, changing the fingerprint again.
-    assertEquals("d75eed1c218dd04fed35477da08b5e1776bd03309b850a2b389c543e89199b3d", sha(navBody))
+    assertEquals("1d7e9cb2544c1bfb9fd87cd2031cdd648c79a420f7474049e930df48bd081197", sha(navBody))
     val scene = read("app/src/main/java/app/infinity/mpvz/ui/theme/BrowserGlassScene.kt")
     val lensStart = scene.indexOf("internal const val BROWSER_LENS")
     val q = scene.indexOf("\"\"\"", lensStart)
