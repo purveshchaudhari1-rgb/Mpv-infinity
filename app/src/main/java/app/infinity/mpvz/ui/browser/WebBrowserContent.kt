@@ -47,8 +47,7 @@ fun WebBrowserContent() {
             context.startActivity(
                 Intent(context, app.infinity.mpvz.ui.player.PlayerActivity::class.java).apply {
                     action = Intent.ACTION_VIEW
-                    data = Uri.parse(videoUrl)
-                    type = "video/*"
+                    setDataAndType(Uri.parse(videoUrl), "video/*")
                 }
             )
         }
