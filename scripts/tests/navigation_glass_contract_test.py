@@ -104,6 +104,15 @@ class NavigationGlassContracts(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_browser_video_handoff_uses_the_existing_player_view_route(self):
+        browser = (JAVA / "ui/browser/WebBrowserContent.kt").read_text()
+        player = (JAVA / "ui/player/PlayerActivity.kt").read_text()
+        self.assertIn("document.querySelector('video')", browser)
+        self.assertIn("video.currentSrc||v.src", browser)
+        self.assertIn("Play detected video with MPV", browser)
+        self.assertIn('setDataAndType(Uri.parse(videoUrl), "video/*")', browser)
+        self.assertIn("Intent.ACTION_VIEW -> intent.data?.resolveUri(this, allowFdFallback = false)", player)
+
     def test_policy_is_pure_finite_and_bounded(self):
         source = POLICY.read_text()
         self.assertIn("const val MaxStretch = 0.18f", source)
