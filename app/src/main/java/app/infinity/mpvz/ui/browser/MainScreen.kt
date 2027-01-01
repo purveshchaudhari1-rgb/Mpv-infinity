@@ -585,6 +585,7 @@ private fun ExpressivePillNavigationBar(
       MainScreen.MainTab.NAVIDROME -> 108.dp
       MainScreen.MainTab.AUDIOBOOKS -> 144.dp
       MainScreen.MainTab.PROFILE -> 100.dp
+      MainScreen.MainTab.BROWSER -> 104.dp
     }
 
   val inactiveTabWidth = 44.dp
@@ -810,6 +811,13 @@ private fun ExpressivePillNavigationBar(
                     tint = contentColor,
                     modifier = Modifier.size(24.dp),
                   )
+                MainScreen.MainTab.BROWSER ->
+                  Icon(
+                    Icons.RoundedFilled.Language,
+                    contentDescription = "Browser",
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                  )
               }
 
               if (tabFraction > 0.05f) {
@@ -826,6 +834,7 @@ private fun ExpressivePillNavigationBar(
                       MainScreen.MainTab.NAVIDROME -> stringResource(R.string.pref_navidrome_title)
                       MainScreen.MainTab.AUDIOBOOKS -> stringResource(R.string.audiobooks_title)
                       MainScreen.MainTab.PROFILE -> stringResource(R.string.ui_profile)
+                      MainScreen.MainTab.BROWSER -> "Browser"
                     },
                   style = MaterialTheme.typography.labelMedium,
                   fontWeight = FontWeight.Bold,
