@@ -53,7 +53,8 @@ private data class MobileBrowserSettings(
     val javaScript: Boolean = true,
     val cookies: Boolean = true,
     val desktopMode: Boolean = false,
-    val zoom: Int = 100
+    val zoom: Int = 100,
+    val blockedHosts: List<String> = emptyList()
 ) {
     companion object {
         fun load(context: Context): MobileBrowserSettings {
@@ -63,7 +64,8 @@ private data class MobileBrowserSettings(
                 p.getString("search", "Google") ?: "Google",
                 p.getBoolean("ads", true), p.getBoolean("javascript", true),
                 p.getBoolean("cookies", true), p.getBoolean("desktop", false),
-                p.getInt("zoom", 100).coerceIn(50, 200)
+                p.getInt("zoom", 100).coerceIn(50, 200),
+                p.getStringSet("blocked_hosts", emptySet())?.toList()?.sorted().orEmpty()
             )
         }
     }
@@ -72,7 +74,7 @@ private data class MobileBrowserSettings(
             .putString("home", homePage).putString("search", searchEngine)
             .putBoolean("ads", blockAds).putBoolean("javascript", javaScript)
             .putBoolean("cookies", cookies).putBoolean("desktop", desktopMode)
-            .putInt("zoom", zoom).apply()
+            .putInt("zoom", zoom).putStringSet("blocked_hosts", blockedHosts.toSet()).apply()
     }
 }
 
@@ -89,6 +91,8 @@ fun WebBrowserContent() {
     var detectedVideo by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var incognito by remember { mutableStateOf(false) }
+    var blockedHostInput by remember { mutableStateOf("") }
 
     fun syncHistory(view: WebView?) {
         canBack = view?.canGoBack() == true
@@ -97,7 +101,9 @@ fun WebBrowserContent() {
     fun applySettings(view: WebView) {
         view.settings.apply {
             javaScriptEnabled = prefs.javaScript
-            domStorageEnabled = true
+            domStorageEnabled = !incognito
+            cacheMode = if (incognito) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
+            saveFormData = !incognito
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             builtInZoomControls = true
@@ -113,8 +119,9 @@ fun WebBrowserContent() {
             setSupportMultipleWindows(false)
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
-        CookieManager.getInstance().setAcceptCookie(prefs.cookies)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(view, prefs.cookies)
+        CookieManager.getInstance().setAcceptCookie(prefs.cookies && !incognito)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, prefs.cookies && !incognito)
+        if (incognito) { view.clearCache(true); view.clearHistory(); view.clearFormData() }
         view.isVerticalScrollBarEnabled = true
         view.isHorizontalScrollBarEnabled = false
         view.overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -155,6 +162,11 @@ fun WebBrowserContent() {
             TextButton(onClick = { webView?.reload() }) { Text("↻") }
             TextButton(onClick = { navigate(prefs.homePage) }) { Text("Home") }
             TextButton(onClick = { showSettings = true }) { Text("⚙") }
+            TextButton(onClick = {
+                incognito = !incognito
+                if (incognito) { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush() }
+                webView?.let { applySettings(it); it.reload() }
+            }) { Text(if (incognito) "Incognito ON" else "Incognito") }
         }
         if (progress in 1..99) Text("Loading $progress%")
         detectedVideo?.let {
@@ -176,7 +188,7 @@ fun WebBrowserContent() {
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = false
                         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                             val host = request?.url?.host?.lowercase().orEmpty()
-                            if (prefs.blockAds && isBlockedAdHost(host)) {
+                            if (prefs.blockAds && isBlockedAdHost(host, prefs.blockedHosts)) {
                                 return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                             }
                             return super.shouldInterceptRequest(view, request)
@@ -220,6 +232,28 @@ fun WebBrowserContent() {
                         TextButton(onClick = { prefs = prefs.copy(searchEngine = when (prefs.searchEngine) { "Google" -> "DuckDuckGo"; "DuckDuckGo" -> "Bing"; else -> "Google" }) }) { Text("Change") }
                     }
                     SettingSwitch("Block common ads and trackers", prefs.blockAds) { prefs = prefs.copy(blockAds = it) }
+                    Text("Custom blocked websites")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(blockedHostInput, { blockedHostInput = it }, Modifier.weight(1f), label = { Text("Domain (example.com)") }, singleLine = true)
+                        TextButton(onClick = {
+                            val host = blockedHostInput.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore("/").substringBefore(":").removePrefix("www.")
+                            if (host.contains(".") && host.none { it.isWhitespace() }) {
+                                prefs = prefs.copy(blockedHosts = (prefs.blockedHosts + host).distinct().sorted())
+                                blockedHostInput = ""
+                            }
+                        }) { Text("Add") }
+                    }
+                    prefs.blockedHosts.forEach { host ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(host)
+                            TextButton(onClick = { prefs = prefs.copy(blockedHosts = prefs.blockedHosts - host) }) { Text("Remove") }
+                        }
+                    }
+                    SettingSwitch("Incognito mode (this session)", incognito) { enabled ->
+                        incognito = enabled
+                        if (enabled) { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush() }
+                        webView?.let { applySettings(it); it.reload() }
+                    }
                     SettingSwitch("JavaScript", prefs.javaScript) { prefs = prefs.copy(javaScript = it) }
                     SettingSwitch("Accept cookies", prefs.cookies) { prefs = prefs.copy(cookies = it) }
                     SettingSwitch("Desktop site", prefs.desktopMode) { prefs = prefs.copy(desktopMode = it) }
@@ -248,7 +282,7 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
     }
 }
 
-private fun isBlockedAdHost(host: String): Boolean {
+private fun isBlockedAdHost(host: String, customHosts: List<String>): Boolean {
     val domains = listOf("doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "adnxs.com", "adform.net", "taboola.com", "outbrain.com", "scorecardresearch.com", "zedo.com", "popads.net", "popcash.net", "adsterra.com")
-    return domains.any { host == it || host.endsWith(".$it") }
+    return (domains + customHosts).any { host == it || host.endsWith(".$it") }
 }
