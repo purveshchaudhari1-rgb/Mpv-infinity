@@ -108,7 +108,7 @@ class NavigationGlassContracts(unittest.TestCase):
         browser = (JAVA / "ui/browser/WebBrowserContent.kt").read_text()
         player = (JAVA / "ui/player/PlayerActivity.kt").read_text()
         self.assertIn("document.querySelector('video')", browser)
-        self.assertIn("video.currentSrc||v.src", browser)
+        self.assertIn("v.currentSrc||v.src", browser)
         self.assertIn("Play detected video with MPV", browser)
         self.assertIn('setDataAndType(Uri.parse(videoUrl), "video/*")', browser)
         self.assertIn("Intent.ACTION_VIEW -> intent.data?.resolveUri(this, allowFdFallback = false)", player)
