@@ -89,6 +89,21 @@ class NavigationGlassContracts(unittest.TestCase):
                       "Build.VERSION.SDK_INT >= 33", "Build.VERSION.SDK_INT >= 31", "if (!enabled) Modifier.background"):
             self.assertIn(token, renderer)
 
+    def test_browser_tab_is_integrated_without_replacing_existing_tabs(self):
+        source = MAIN.read_text()
+        for token in (
+            "BROWSER,",
+            "add(MainTab.BROWSER)",
+            "MainTab.BROWSER -> WebBrowserContent()",
+            "MainScreen.MainTab.BROWSER -> 104.dp",
+            'MainScreen.MainTab.BROWSER -> "Browser"',
+            "Icons.RoundedFilled.Language",
+            "MainScreen.MainTab.PROFILE",
+            "MainScreen.MainTab.HOME",
+            "MainScreen.MainTab.MUSIC",
+        ):
+            self.assertIn(token, source)
+
     def test_policy_is_pure_finite_and_bounded(self):
         source = POLICY.read_text()
         self.assertIn("const val MaxStretch = 0.18f", source)
