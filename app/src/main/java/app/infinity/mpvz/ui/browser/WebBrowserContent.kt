@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import org.json.JSONTokener
-import java.net.URL
 
 private data class MobileBrowserSettings(
     val homePage: String = "https://www.google.com",
