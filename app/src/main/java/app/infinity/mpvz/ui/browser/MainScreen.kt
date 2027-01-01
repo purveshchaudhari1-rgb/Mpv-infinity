@@ -468,4 +468,392 @@ object MainScreen : Screen {
             val density = LocalDensity.current
             var measuredWidthDp by remember { mutableStateOf(220.dp) }
             val isDualPaneActive = isDualPaneFolderSelected && selectedTab == MainTab.HOME
-            val isMiniPlaye
+            val isMiniPlayerActive = isMiniPlayerVisible && (isLandscape || isTablet)
+            val isCustomAligned = isDualPaneActive || isMiniPlayerActive
+
+            val animatedWidthDp by animateDpAsState(
+              targetValue = measuredWidthDp,
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioNoBouncy,
+                  stiffness = Spring.StiffnessMedium,
+                ),
+              label = "measured_width_anim",
+            )
+
+            val targetLeftPadding =
+              when {
+                isDualPaneActive ->
+                  ((containerWidth * 0.20f) - (animatedWidthDp / 2)).coerceAtLeast(16.dp)
+                isMiniPlayerActive ->
+                  16.dp
+                else ->
+                  ((containerWidth - animatedWidthDp) / 2).coerceAtLeast(16.dp)
+              }
+
+            val animatedLeftPadding by animateDpAsState(
+              targetValue = targetLeftPadding,
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioNoBouncy,
+                  stiffness = Spring.StiffnessMedium,
+                ),
+              label = "pill_left_padding",
+            )
+
+            SideEffect {
+              val targetLeft = if (isCustomAligned) animatedLeftPadding else ((containerWidth - animatedWidthDp) / 2).coerceAtLeast(16.dp)
+              if (NavigationBarState.navbarLeftOffset != targetLeft) {
+                NavigationBarState.navbarLeftOffset = targetLeft
+              }
+              if (NavigationBarState.navbarWidth != animatedWidthDp) {
+                NavigationBarState.navbarWidth = animatedWidthDp
+              }
+            }
+
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .then(
+                    if (isCustomAligned) {
+                      Modifier
+                        .wrapContentSize(Alignment.TopStart)
+                        .padding(start = animatedLeftPadding)
+                    } else {
+                      Modifier.wrapContentSize(Alignment.TopCenter)
+                    }
+                  ),
+            ) {
+                ExpressivePillNavigationBar(
+                  visibleTabs = visibleTabs,
+                  selectedTab = selectedTab,
+                  onTabSelected = onTabSelected,
+                  pagerState = pagerState,
+                  maxWidth = (containerWidth - 32.dp).coerceAtLeast(180.dp),
+                  modifier =
+                  Modifier.onGloballyPositioned { coords ->
+                    val w = with(density) { coords.size.width.toDp() }
+                    if (w > 0.dp && w != measuredWidthDp) {
+                      measuredWidthDp = w
+                    }
+                  },
+              )
+            }
+          }
+        }
+        },
+      )
+      }
+    } // BrowserGlassSceneHost
+  }
+}
+
+@Composable
+private fun ExpressivePillNavigationBar(
+  visibleTabs: List<MainScreen.MainTab>,
+  selectedTab: MainScreen.MainTab,
+  onTabSelected: (MainScreen.MainTab) -> Unit,
+  modifier: Modifier = Modifier,
+  pagerState: PagerState? = null,
+  maxWidth: androidx.compose.ui.unit.Dp? = null,
+) {
+  val haptics = LocalHapticFeedback.current
+  val appearancePreferences = koinInject<AppearancePreferences>()
+  val liquidGlassSurfaces by appearancePreferences.liquidGlassSurfaces.collectAsState()
+  val glassOpacity by appearancePreferences.glassSurfaceOpacity.collectAsState()
+  val glassHighlight by appearancePreferences.glassSurfaceHighlight.collectAsState()
+
+  val position =
+    if (pagerState != null && visibleTabs.isNotEmpty()) {
+      (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(
+        0f,
+        (visibleTabs.size - 1).toFloat(),
+      )
+    } else {
+      visibleTabs.indexOf(selectedTab).coerceAtLeast(0).toFloat()
+    }
+
+  fun activeTabWidth(tab: MainScreen.MainTab): androidx.compose.ui.unit.Dp =
+    when (tab) {
+      MainScreen.MainTab.HOME -> 92.dp
+      MainScreen.MainTab.MUSIC -> 92.dp
+      MainScreen.MainTab.RECENTS -> 104.dp
+      MainScreen.MainTab.PLAYLISTS -> 108.dp
+      MainScreen.MainTab.NETWORK -> 106.dp
+      MainScreen.MainTab.JELLYFIN -> 120.dp
+      MainScreen.MainTab.NAVIDROME -> 108.dp
+      MainScreen.MainTab.AUDIOBOOKS -> 144.dp
+      MainScreen.MainTab.PROFILE -> 100.dp
+    }
+
+  val inactiveTabWidth = 44.dp
+  val spacing = 4.dp
+  val startPadding = 6.dp
+
+  // While the pill is dragged the hovered tab opens like it does during a pager swipe, so its
+  // label has room. The gesture itself maps the finger against centres frozen at drag start.
+  var dragPosition by remember { mutableStateOf<Float?>(null) }
+  val glassMotion = app.infinity.mpvz.ui.theme.LocalGlassCustomization.current.motion
+  val motionAllowed = liquidGlassSurfaces && rememberBrowserGlassMotionAllowed()
+  val fingerDragging = pagerState?.interactionSource?.collectIsDraggedAsState()?.value == true
+  val lastIndex = (visibleTabs.size - 1).coerceAtLeast(0)
+  val targetIndex = visibleTabs.indexOf(selectedTab).coerceAtLeast(0).toFloat()
+  // A single finite spring owns the visual lens. Pager drags follow the finger without lag;
+  // programmatic tab changes keep a separate spring trajectory instead of snapping each frame.
+  val lensPosition = remember { Animatable(position) }
+  val layoutPosition = dragPosition ?: position
+  val tabWidths = remember(layoutPosition, visibleTabs) {
+    visibleTabs.mapIndexed { index, tab ->
+      val fraction = (1f - kotlin.math.abs(layoutPosition - index)).coerceIn(0f, 1f)
+      androidx.compose.ui.unit.lerp(inactiveTabWidth, activeTabWidth(tab), fraction)
+    }
+  }
+  val tabOffsets = remember(tabWidths) {
+    var acc = startPadding
+    tabWidths.map { w ->
+      val left = acc
+      acc += w + spacing
+      left
+    }
+  }
+
+  LaunchedEffect(targetIndex, fingerDragging, if (fingerDragging) position else 0f, motionAllowed, glassMotion) {
+    when {
+      !motionAllowed -> lensPosition.snapTo(targetIndex)
+      fingerDragging -> lensPosition.snapTo(position)
+      else -> lensPosition.animateTo(targetIndex, spring(stiffness = 440f, dampingRatio = 1f - 0.26f * glassMotion))
+    }
+  }
+  var hoveredTab by remember { mutableIntStateOf(targetIndex.toInt().coerceIn(0, lastIndex)) }
+  LaunchedEffect(targetIndex, lastIndex) {
+    hoveredTab = targetIndex.toInt().coerceIn(0, lastIndex)
+  }
+  val visualPosition = (dragPosition ?: if (!motionAllowed || fingerDragging) position else lensPosition.value)
+    .coerceIn(0f, lastIndex.toFloat())
+  val visualFloor = visualPosition.toInt().coerceIn(0, lastIndex)
+  val visualCeil = (visualFloor + 1).coerceAtMost(lastIndex)
+  val visualFraction = (visualPosition - visualFloor).coerceIn(0f, 1f)
+  val lensBaseLeft = if (tabOffsets.isEmpty()) startPadding else
+    androidx.compose.ui.unit.lerp(tabOffsets[visualFloor], tabOffsets[visualCeil], visualFraction)
+  val lensBaseWidth = if (tabWidths.isEmpty()) inactiveTabWidth else
+    androidx.compose.ui.unit.lerp(tabWidths[visualFloor], tabWidths[visualCeil], visualFraction)
+  val direction = NavigationGlassMotionPolicy.clampDirection(
+    if (fingerDragging) position - (pagerState?.settledPage ?: 0) else targetIndex - lensPosition.value,
+  )
+  val density = LocalDensity.current
+  val isRtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+  val tabCentersPx = remember(tabOffsets, tabWidths, density) {
+    tabOffsets.mapIndexed { index, left -> with(density) { (left + tabWidths[index] / 2).toPx() } }
+  }
+// Read, not keyed: tab centres move while the hovered tab opens, and restarting the
+  // pointerInput on every width change would cancel the drag mid-gesture.
+  val latestTabCenters by rememberUpdatedState(tabCentersPx)
+  val latestVisibleTabs by rememberUpdatedState(visibleTabs)
+  val latestOnTabSelected by rememberUpdatedState(onTabSelected)
+  val pillScroll = rememberScrollState()
+  val dragModifier = Modifier.navPillDragGesture(
+    tabCount = visibleTabs.size,
+    selectedIndex = targetIndex.toInt(),
+    isRtl = isRtl,
+    tabCenters = { latestTabCenters },
+    scrollState = pillScroll,
+    onDragPosition = { dragPosition = it },
+    onHoverChanged = { index ->
+      if (index != hoveredTab && dragPosition != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+      hoveredTab = index
+    },
+    onRelease = { target, _ -> latestVisibleTabs.getOrNull(target)?.let(latestOnTabSelected) },
+  )
+  val lensGeometry = with(density) {
+    if (motionAllowed) NavigationGlassMotionPolicy.dragGeometry(
+      lensBaseLeft.toPx(), lensBaseWidth.toPx(), visualFraction, direction, glassMotion,
+    ) else NavigationGlassMotionPolicy.settledGeometry(lensBaseLeft.toPx(), lensBaseWidth.toPx())
+  }
+  BrowserGlassSurface(
+    enabled = liquidGlassSurfaces,
+    opacity = glassOpacity,
+    highlight = glassHighlight,
+    cornerRadius = 1000.dp,
+    selected = false,
+    modifier = modifier
+      .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier),
+  ) {
+    Box(
+      modifier =
+        Modifier
+            .wrapContentWidth()
+            .then(dragModifier)
+            .horizontalScroll(pillScroll)
+            .clipToBounds()
+          .padding(horizontal = startPadding, vertical = 6.dp),
+    ) {
+      // The selected lens is its own glass surface; icons and labels remain in the hit boxes.
+      BrowserGlassSurface(
+        enabled = liquidGlassSurfaces,
+        opacity = glassOpacity,
+        highlight = glassHighlight,
+        cornerRadius = 1000.dp,
+        selected = true,
+        deformation = kotlin.math.abs(lensGeometry.deformation),
+        modifier = Modifier
+          .offset(x = with(density) { lensGeometry.left.toDp() } - startPadding, y = 0.dp)
+          .width(with(density) { lensGeometry.width.toDp() })
+          .height(44.dp),
+      ) {}
+
+      // Tab buttons row positioned directly on top of the track
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        visibleTabs.forEachIndexed { index, tab ->
+          val tabFraction = if (dragPosition != null) {
+            (1f - kotlin.math.abs(visualPosition - index)).coerceIn(0f, 1f)
+          } else {
+            (1f - kotlin.math.abs(position - index)).coerceIn(0f, 1f)
+          }
+          val tabWidth = tabWidths.getOrElse(index) { inactiveTabWidth }
+
+          val contentColor =
+            androidx.compose.ui.graphics.lerp(
+              MaterialTheme.colorScheme.onSurfaceVariant,
+              MaterialTheme.colorScheme.onPrimaryContainer,
+              tabFraction,
+            )
+
+          Box(
+            modifier =
+            Modifier
+                .width(tabWidth)
+                .height(44.dp)
+                .clip(CircleShape)
+                .semantics {
+                  role = Role.Tab
+                  selected = if (dragPosition != null) hoveredTab == index else index == targetIndex.toInt()
+                }
+                .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = androidx.compose.material3.ripple(bounded = true),
+                ) {
+                  haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                  onTabSelected(tab)
+                },
+            contentAlignment = Alignment.Center,
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              when (tab) {
+                MainScreen.MainTab.HOME ->
+                  Icon(
+                    Icons.RoundedFilled.Home,
+                    contentDescription = stringResource(R.string.ui_home),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.MUSIC ->
+                  Icon(
+                    Icons.RoundedFilled.Audiotrack,
+                    contentDescription = stringResource(R.string.ui_music),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.RECENTS ->
+                  Icon(
+                    Icons.RoundedFilled.History,
+                    contentDescription = stringResource(R.string.ui_recents),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.PLAYLISTS ->
+                  Icon(
+                    Icons.RoundedFilled.PlaylistPlay,
+                    contentDescription = stringResource(R.string.ui_playlists),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.NETWORK ->
+                  Icon(
+                    Icons.RoundedFilled.BringYourOwnIp,
+                    contentDescription = stringResource(R.string.ui_network),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.JELLYFIN ->
+                  androidx.compose.material3.Icon(
+                    painter = painterResource(R.drawable.ic_jellyfin),
+                    contentDescription = "Jellyfin",
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.NAVIDROME ->
+                  androidx.compose.material3.Icon(
+                    painter = painterResource(R.drawable.ic_navidrome),
+                    contentDescription = stringResource(R.string.pref_navidrome_title),
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                  )
+                MainScreen.MainTab.AUDIOBOOKS ->
+                  Icon(
+                    Icons.RoundedFilled.AudiobookWave,
+                    contentDescription = stringResource(R.string.audiobooks_title),
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                  )
+                MainScreen.MainTab.PROFILE ->
+                  Icon(
+                    Icons.RoundedFilled.Person,
+                    contentDescription = stringResource(R.string.ui_profile),
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                  )
+              }
+
+              if (tabFraction > 0.05f) {
+                Spacer(modifier = Modifier.width(androidx.compose.ui.unit.lerp(0.dp, 6.dp, tabFraction)))
+                Text(
+                  text =
+                    when (tab) {
+                      MainScreen.MainTab.HOME -> stringResource(R.string.ui_home)
+                      MainScreen.MainTab.MUSIC -> stringResource(R.string.ui_music)
+                      MainScreen.MainTab.RECENTS -> stringResource(R.string.ui_recents)
+                      MainScreen.MainTab.PLAYLISTS -> stringResource(R.string.ui_playlists)
+                      MainScreen.MainTab.NETWORK -> stringResource(R.string.ui_network)
+                      MainScreen.MainTab.JELLYFIN -> stringResource(R.string.ui_jellyfin)
+                      MainScreen.MainTab.NAVIDROME -> stringResource(R.string.pref_navidrome_title)
+                      MainScreen.MainTab.AUDIOBOOKS -> stringResource(R.string.audiobooks_title)
+                      MainScreen.MainTab.PROFILE -> stringResource(R.string.ui_profile)
+                    },
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = contentColor,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = TextOverflow.Clip,
+                  modifier =
+                    Modifier.graphicsLayer {
+                      alpha = ((tabFraction - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                    },
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+val LocalNavigationBarHeight = compositionLocalOf { 0.dp }
+
+// True for a screen hosted as a bottom-navigation page; false when the same screen is pushed on the back stack.
+val LocalIsMainTabPage = compositionLocalOf { false }
+
+// CompositionLocal for main navigation bar
+val LocalMainNavigationBar =
+  compositionLocalOf<@Composable (Modifier) -> Unit> {
+    { }
+  }
